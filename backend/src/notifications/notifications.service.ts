@@ -220,6 +220,7 @@ export class NotificationsService {
       FROM public.notification_item
       WHERE user_id=${userId} AND cleared_at IS NULL
         AND coalesce(meta->>'special','') <> 'exception'
+        AND (kind NOT IN ('auction','onbid') OR event_date IS NULL OR event_date >= (now() AT TIME ZONE 'Asia/Seoul')::date)
       ORDER BY (read_at IS NULL) DESC, score DESC NULLS LAST, event_date ASC NULLS LAST, created_at DESC
       LIMIT 60`;
     const conditionRows = await this.prisma.$queryRaw<Array<{ name: string | null; zones: any }>>`
@@ -480,6 +481,10 @@ export class NotificationsService {
       if (payload.alerts === false) continue;
       const conditionName = payload.name || '저장 조건';
       const districts = Array.isArray(payload.districts) ? payload.districts.filter((d: any) => typeof d === 'string') : [];
+      const zones = Array.isArray(payload.zones) ? payload.zones.filter((z: any) => typeof z === 'string') : [];
+      const minArea = Number(payload.minAreaM2) || 0;
+      const maxArea = Number(payload.maxAreaM2) || 0;
+      const minRoad = Number(payload.minRoadWidthM) || 0;
       // 새로 올라온 매물(네이버·디스코) 매칭 — 최대 3건.
       try { items.push(...(await this.listingAlerts(payload, conditionName, cursor))); } catch { /* 매물 매칭 실패는 무시 */ }
       // 조건에 맞는 '아직 안 보신 매물'(최대 2건).
@@ -501,20 +506,24 @@ export class NotificationsService {
 
       // 새로 올라온 경매 물건 — 최대 3건.
       if (wantCourt) {
-        const conditions: Prisma.Sql[] = [Prisma.sql`a.first_seen_at > ${cursor}`, Prisma.sql`coalesce(a.sale_kind, 'whole') <> 'share'`, Prisma.sql`a.is_share IS NOT TRUE`, Prisma.sql`coalesce(a.detail_address,'') !~ '[0-9]+[[:space:]]*[층호]'`];
+        const conditions: Prisma.Sql[] = [Prisma.sql`a.sale_date >= ${start}::date`, Prisma.sql`a.sale_date <= ${end}::date`, Prisma.sql`coalesce(a.sale_kind, 'whole') <> 'share'`, Prisma.sql`a.is_share IS NOT TRUE`, Prisma.sql`coalesce(a.detail_address,'') !~ '[0-9]+[[:space:]]*[층호]'`];
         if (districts.length) conditions.push(Prisma.sql`a.sigu IN (${Prisma.join(districts)})`);
         if (usages.length) conditions.push(Prisma.sql`(${Prisma.join(usages.map((u: string) => Prisma.sql`a.usage_name ILIKE ${'%' + u + '%'}`), ' OR ')})`);
         if (dealType) conditions.push(Prisma.sql`a.deal_type = ${dealType}`);
         if (maxPrice) conditions.push(Prisma.sql`a.min_price <= ${maxPrice}`);
         if (maxRate) conditions.push(Prisma.sql`a.noti_min_rate <= ${maxRate}`);
         if (failMax) conditions.push(Prisma.sql`a.fail_count <= ${failMax}`);
+        if (zones.length) conditions.push(Prisma.sql`(${Prisma.join(zones.map((z: string) => Prisma.sql`a.use_zone ILIKE ${'%' + z.replace('지역', '') + '%'}`), ' OR ')})`);
+        if (minArea) conditions.push(Prisma.sql`coalesce(a.obj_area_m2, a.area_max, a.land_area_m2, a.building_area_m2, 0) >= ${minArea}`);
+        if (maxArea) conditions.push(Prisma.sql`coalesce(a.obj_area_m2, a.area_max, a.land_area_m2, a.building_area_m2, 0) <= ${maxArea}`);
+        if (minRoad) conditions.push(Prisma.sql`a.road_width_m >= ${minRoad}`);
         const rows = await this.prisma.$queryRaw<any[]>(Prisma.sql`
           SELECT a.docid, a.full_address, a.min_price, a.usage_name, a.sale_date, a.sale_hour,
                  a.use_zone, a.land_area_m2, a.building_area_m2, a.area_max, a.obj_area_m2,
                  a.court_name, a.case_no, a.sale_kind,
                  a.far_limit, a.bcr_limit, a.district_plan, a.sigu, a.special_zone, a.height_district
           FROM public.auction_item a WHERE ${Prisma.join(conditions, ' AND ')}
-          ORDER BY ${sort === 'ppp' ? Prisma.sql`(a.min_price / NULLIF(coalesce(a.obj_area_m2, a.area_max, a.land_area_m2, a.building_area_m2), 0)) ASC NULLS LAST` : Prisma.sql`a.first_seen_at DESC`} LIMIT 60`);
+          ORDER BY ${sort === 'ppp' ? Prisma.sql`(a.min_price / NULLIF(coalesce(a.obj_area_m2, a.area_max, a.land_area_m2, a.building_area_m2), 0)) ASC NULLS LAST` : Prisma.sql`a.sale_date ASC NULLS LAST, a.min_price ASC NULLS LAST`} LIMIT 60`);
         // 일괄매각(bundle)은 사건 단위로 묶어 면적을 합산한다(목록의 '일괄 합계'와 동일).
         const groupMap = new Map<string, any[]>();
         for (const r of rows) {
@@ -536,16 +545,19 @@ export class NotificationsService {
 
       // 새로 올라온 공매 물건 — 최대 3건.
       if (wantOnbid) {
-        const conditions: Prisma.Sql[] = [Prisma.sql`o.first_seen_at > ${cursor}`];
+        const conditions: Prisma.Sql[] = [Prisma.sql`o.bid_end_dt >= ${startStamp}`, Prisma.sql`o.bid_end_dt <= ${endStamp}`];
         if (districts.length) conditions.push(Prisma.sql`o.sigu IN (${Prisma.join(districts)})`);
         if (usages.length) conditions.push(Prisma.sql`(${Prisma.join(usages.map((u: string) => Prisma.sql`(o.usg_mcls_nm ILIKE ${'%' + u + '%'} OR o.usg_scls_nm ILIKE ${'%' + u + '%'})`), ' OR ')})`);
         if (dealType) conditions.push(Prisma.sql`o.deal_type = ${dealType}`);
         if (maxPrice) conditions.push(Prisma.sql`o.lowst_bid_prc <= ${maxPrice}`);
+        if (zones.length) conditions.push(Prisma.sql`(${Prisma.join(zones.map((z: string) => Prisma.sql`o.use_zone ILIKE ${'%' + z.replace('지역', '') + '%'}`), ' OR ')})`);
+        if (minArea) conditions.push(Prisma.sql`coalesce(o.land_area_m2, o.building_area_m2, 0) >= ${minArea}`);
+        if (maxArea) conditions.push(Prisma.sql`coalesce(o.land_area_m2, o.building_area_m2, 0) <= ${maxArea}`);
         const rows = await this.prisma.$queryRaw<any[]>(Prisma.sql`
           SELECT o.cltr_mng_no, o.pbct_cdtn_no, o.cltr_nm, o.lowst_bid_prc, o.usg_mcls_nm, o.usg_lcls_nm,
                  o.land_area_m2, o.building_area_m2, o.bundle, o.bid_end_dt
           FROM public.onbid_item o WHERE ${Prisma.join(conditions, ' AND ')}
-          ORDER BY ${sort === 'ppp' ? Prisma.sql`(o.lowst_bid_prc / NULLIF(coalesce(o.land_area_m2, o.building_area_m2), 0)) ASC NULLS LAST` : Prisma.sql`o.first_seen_at DESC`} LIMIT 3`);
+          ORDER BY ${sort === 'ppp' ? Prisma.sql`(o.lowst_bid_prc / NULLIF(coalesce(o.land_area_m2, o.building_area_m2), 0)) ASC NULLS LAST` : Prisma.sql`o.bid_end_dt ASC NULLS LAST, o.lowst_bid_prc ASC NULLS LAST`} LIMIT 3`);
         for (const r of rows) items.push(this.onbidAlert(r, 'condition', conditionName));
       }
     }
@@ -596,7 +608,8 @@ export class NotificationsService {
         const unreadAll = inbox.items.filter((item) => !item.emailed);
         if (!unreadAll.length) continue;
         const newListings = unreadAll.filter((item: any) => item.type === 'listing' && !item.meta?.special);
-        const newAuctions = unreadAll.filter((item: any) => item.type === 'auction' || item.type === 'onbid');
+        const todayDate = this.date();
+        const newAuctions = unreadAll.filter((item: any) => (item.type === 'auction' || item.type === 'onbid') && (!item.date || item.date >= todayDate));
         if (!newListings.length && !newAuctions.length) {
           await this.markEmailed(user.userId, unreadAll.map((item: any) => item.key).filter(Boolean));
           continue;
