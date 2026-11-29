@@ -440,7 +440,7 @@ export class NotificationsService {
     const items: Alert[] = [];
     // '안 본 매물'은 매일 보낸다. 그날만 조회 기록을 모은다.
     const specialDay = includeConditions && !options.skipSpecials;
-    const seen = specialDay ? await this.seenListingIds(userId).catch(() => ({ naver: [] as string[], disco: [] as string[] })) : { naver: [] as string[], disco: [] as string[] };
+    const seen = specialDay ? await this.seenListingIds(userId).catch(() => ({ naver: [] as string[], disco: [] as string[], auction: [] as string[], onbid: [] as string[] })) : { naver: [] as string[], disco: [] as string[], auction: [] as string[], onbid: [] as string[] };
 
     const favAuction = includeFavorites
       ? saved.filter((r) => r.kind === 'favorite' && r.key.startsWith('auction:')).map((r) => r.key.slice('auction:'.length))
@@ -517,6 +517,7 @@ export class NotificationsService {
         if (minArea) conditions.push(Prisma.sql`coalesce(a.obj_area_m2, a.area_max, a.land_area_m2, a.building_area_m2, 0) >= ${minArea}`);
         if (maxArea) conditions.push(Prisma.sql`coalesce(a.obj_area_m2, a.area_max, a.land_area_m2, a.building_area_m2, 0) <= ${maxArea}`);
         if (minRoad) conditions.push(Prisma.sql`a.road_width_m >= ${minRoad}`);
+        if (seen.auction.length) conditions.push(Prisma.sql`a.docid NOT IN (${Prisma.join(seen.auction)})`);
         const rows = await this.prisma.$queryRaw<any[]>(Prisma.sql`
           SELECT a.docid, a.full_address, a.min_price, a.usage_name, a.sale_date, a.sale_hour,
                  a.use_zone, a.land_area_m2, a.building_area_m2, a.area_max, a.obj_area_m2,
@@ -553,6 +554,7 @@ export class NotificationsService {
         if (zones.length) conditions.push(Prisma.sql`(${Prisma.join(zones.map((z: string) => Prisma.sql`o.use_zone ILIKE ${'%' + z.replace('지역', '') + '%'}`), ' OR ')})`);
         if (minArea) conditions.push(Prisma.sql`coalesce(o.land_area_m2, o.building_area_m2, 0) >= ${minArea}`);
         if (maxArea) conditions.push(Prisma.sql`coalesce(o.land_area_m2, o.building_area_m2, 0) <= ${maxArea}`);
+        if (seen.onbid.length) conditions.push(Prisma.sql`concat(o.cltr_mng_no,'::',o.pbct_cdtn_no) NOT IN (${Prisma.join(seen.onbid)})`);
         const rows = await this.prisma.$queryRaw<any[]>(Prisma.sql`
           SELECT o.cltr_mng_no, o.pbct_cdtn_no, o.cltr_nm, o.lowst_bid_prc, o.usg_mcls_nm, o.usg_lcls_nm,
                  o.land_area_m2, o.building_area_m2, o.bundle, o.bid_end_dt
@@ -985,12 +987,14 @@ export class NotificationsService {
   }
 
   // 사용자가 이미 본(조회·찜·이전 알림) 매물 키를 출처별로 모은다.
-  private async seenListingIds(userId: string): Promise<{ naver: string[]; disco: string[] }> {
-    const naver = new Set<string>(), disco = new Set<string>();
+  private async seenListingIds(userId: string): Promise<{ naver: string[]; disco: string[]; auction: string[]; onbid: string[] }> {
+    const naver = new Set<string>(), disco = new Set<string>(), auction = new Set<string>(), onbid = new Set<string>();
     const add = (key: unknown) => {
       const k = String(key || '');
       if (k.startsWith('naver:')) naver.add(k.slice('naver:'.length));
       else if (k.startsWith('disco:')) disco.add(k.slice('disco:'.length));
+      else if (k.startsWith('auction:')) auction.add(k.slice('auction:'.length));
+      else if (k.startsWith('onbid:')) onbid.add(k.slice('onbid:'.length));
     };
     try {
       const viewed = await this.prisma.$queryRaw<Array<{ e: string }>>`
@@ -1003,7 +1007,7 @@ export class NotificationsService {
         SELECT item_key AS k FROM public.notification_item WHERE user_id=${userId}`;
       for (const r of alerted) add(r.k);
     } catch { /* 조회 실패 시 빈 집합 */ }
-    return { naver: [...naver], disco: [...disco] };
+    return { naver: [...naver], disco: [...disco], auction: [...auction], onbid: [...onbid] };
   }
 
   // 조건에 맞는 '아직 안 보신 매물' 최대 2건. 정렬은 평당가 낮은 순 고정.
