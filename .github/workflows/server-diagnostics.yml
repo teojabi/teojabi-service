@@ -79,6 +79,16 @@ jobs:
             tail -100 "$HOME/teojabi-service/backend/deploy-diagnostics.txt" 2>/dev/null || echo 'none'
             echo "===== LISTENING PORTS ====="
             ss -ltn 2>/dev/null | head -30 || true
+            echo "===== LOCAL API TIMING ====="
+            for i in 1 2 3 4 5; do
+              timeout 10 curl -sS -o /dev/null -w "health %{http_code} %{time_total}\n" -H 'Host: api.teojabi.com' -H 'Origin: https://teojabi.com' http://127.0.0.1:4173/api/health 2>&1 || true
+            done
+            for i in 1 2 3; do
+              timeout 10 curl -sS -o /dev/null -w "activity %{http_code} %{time_total}\n" -H 'Host: api.teojabi.com' -H 'Origin: https://teojabi.com' http://127.0.0.1:4173/api/activity 2>&1 || true
+            done
+            for i in 1 2 3; do
+              timeout 10 curl -sS -o /dev/null -w "users_me %{http_code} %{time_total}\n" -H 'Host: api.teojabi.com' -H 'Origin: https://teojabi.com' http://127.0.0.1:3001/api/v1/users/me 2>&1 || true
+            done
             echo "REPORT_DONE"
           } 2>&1
           exit 0
