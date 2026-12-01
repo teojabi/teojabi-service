@@ -1,0 +1,330 @@
+Warning: Permanently added '49.50.130.137' (ED25519) to the list of known hosts.
+===== HOST =====
+teojabi-server
+Linux teojabi-server 6.8.0-84-generic #84-Ubuntu SMP PREEMPT_DYNAMIC Fri Sep  5 22:36:38 UTC 2025 x86_64 x86_64 x86_64 GNU/Linux
+ 10:48:37 up 68 days, 10:06,  1 user,  load average: 0.16, 0.10, 0.03
+Tue Dec  1 01:48:37 AM UTC 2026
+===== DISK (df -h) =====
+Filesystem      Size  Used Avail Use% Mounted on
+tmpfs            97M  984K   96M   1% /run
+/dev/vda2       9.8G  6.4G  2.9G  69% /
+tmpfs           481M     0  481M   0% /dev/shm
+tmpfs           5.0M     0  5.0M   0% /run/lock
+tmpfs            97M  8.0K   97M   1% /run/user/0
+===== INODES =====
+Filesystem     Inodes  IUsed  IFree IUse% Mounted on
+/dev/vda2      655360 262555 392805   41% /
+===== MEMORY / SWAP =====
+               total        used        free      shared  buff/cache   available
+Mem:             961         637          72           0         421         324
+Swap:           1023          18        1005
+NAME      TYPE  SIZE  USED PRIO
+/swapfile file 1024M 18.8M   -2
+-rw------- 1 root root 1.0G Nov 30 00:33 /swapfile
+===== SIZES (targeted) =====
+633M	/root/teojabi-service
+76M	/root/teojabi-service/.git
+503M	/root/teojabi-service/backend/node_modules
+1.9M	/root/teojabi-service/backend/dist
+62M	/root/teojabi-runtime
+23M	/root/teojabi-runtime/beta-service/.venv
+37M	/root/teojabi-runtime/beta-service/.local
+87M	/root/.pm2
+48K	/root/.pm2/logs
+229M	/root/.npm
+55M	/root/.cache
+135M	/var/log
+108M	/var/cache/apt
+52K	/tmp
+===== HOME DEPTH1 =====
+12K	/root/.local
+20K	/root/.ssh
+55M	/root/.cache
+62M	/root/teojabi-runtime
+87M	/root/.pm2
+229M	/root/.npm
+633M	/root/teojabi-service
+1.1G	/root
+===== STALE RUNTIME DIRS =====
+===== PM2 =====
+┌─────┬────────────────────┬─────────────┬─────────┬─────────┬──────────┬────────┬──────┬───────────┬──────────┬──────────┬──────────┬──────────┐
+│ id  │ name               │ namespace   │ version │ mode    │ pid      │ uptime │ ↺    │ status    │ cpu      │ mem      │ user     │ watching │
+├─────┼────────────────────┼─────────────┼─────────┼─────────┼──────────┼────────┼──────┼───────────┼──────────┼──────────┼──────────┼──────────┤
+│ 1   │ teojabi-backend    │ default     │ 0.0.1   │ fork    │ 2669242  │ 34h    │ 0    │ online    │ 0%       │ 215.8mb  │ root     │ disabled │
+│ 178 │ teojabi-data       │ default     │ N/A     │ fork    │ 1991013  │ 19D    │ 0    │ online    │ 0%       │ 94.8mb   │ root     │ disabled │
+└─────┴────────────────────┴─────────────┴─────────┴─────────┴──────────┴────────┴──────┴───────────┴──────────┴──────────┴──────────┴──────────┘
+total 44K
+-rw-r--r-- 1 root root  34K Dec  1 10:11 teojabi-backend-out.log
+-rw-r--r-- 1 root root 3.8K Mar 31  2026 nest-app-out.log
+-rw-r--r-- 1 root root   27 Nov 11 16:10 teojabi-data-out.log
+-rw-r--r-- 1 root root    0 Mar  7  2026 nest-app-error.log
+-rw-r--r-- 1 root root    0 Nov 30 00:33 teojabi-backend-error.log
+-rw-r--r-- 1 root root    0 Nov 11 16:10 teojabi-data-error.log
+===== TOP PROCESSES BY MEMORY =====
+    PID    PPID   RSS %MEM     ELAPSED COMMAND
+2669242     810 221000 22.4 1-10:15:31 node /root/teoj
+1991013     810 97100  9.8 19-18:38:31 node /root/teoj
+    264       1 89624  9.1 68-10:06:27 systemd-journal
+    810       1 43828  4.4 68-10:05:44 PM2 v7.0.1: God
+2500100     689 22120  2.2  6-14:05:34 python
+    689     645 21812  2.2 68-10:06:11 python2.7
+      1       0 12000  1.2 68-10:06:40 systemd
+    652       1 11776  1.1 68-10:06:13 unattended-upgr
+2719798       1 11008  1.1       00:02 systemd
+    378       1 10752  1.0 68-10:06:21 systemd-resolve
+    607       1 10624  1.0 68-10:06:14 networkd-dispat
+2448580     699  9260  0.9  8-07:15:38 nginx
+2719793     955  8960  0.9       00:03 sshd
+    613       1  8320  0.8 68-10:06:14 systemd-logind
+    608       1  7968  0.8 68-10:06:14 polkitd
+2719828     955  7552  0.7       00:01 sshd
+    955       1  7424  0.7 68-10:03:12 sshd
+    409       1  6784  0.6 68-10:06:19 systemd-network
+    699       1  6700  0.6 68-10:06:10 nginx
+===== OOM / KILLED (dmesg) =====
+===== OOM (journal kernel, 6h) =====
+===== PM2 LOG: teojabi-backend (tail) =====
+[TAILING] Tailing last 40 lines for [teojabi-backend] process (change the value with --lines option)
+/root/.pm2/logs/teojabi-backend-error.log last 40 lines:
+/root/.pm2/logs/teojabi-backend-out.log last 40 lines:
+1|teojabi- | 2  - [39m11/30/2026, 11:12:16 PM [32m    LOG[39m [38;5;3m[AuthService] [39m[32m[social-signup] 신규 유저 저장 시작 provider=google, providerId=100242916044927325112, email=kidong.nam@gmail.com[39m
+1|teojabi- | [32m[Nest] 2669242  - [39m11/30/2026, 11:12:16 PM [32m    LOG[39m [38;5;3m[AuthService] [39m[32m[social-signup] 신규 유저 저장 완료 userId=8b3b7ed3-7e53-4a84-90fd-3106690b1278, provider=google, providerId=100242916044927325112[39m
+1|teojabi- | [32m[Nest] 2669242  - [39m11/30/2026, 11:12:16 PM [32m    LOG[39m [38;5;3m[AuthService] [39m[32m[social-signup] 회원가입 처리 완료 userId=8b3b7ed3-7e53-4a84-90fd-3106690b1278, isNewUser=true[39m
+1|teojabi- | [32m[Nest] 2669242  - [39m11/30/2026, 11:12:16 PM [32m    LOG[39m [38;5;3m[AuthController] [39m[32m[social-signup] complete-signup 완료 userId=8b3b7ed3-7e53-4a84-90fd-3106690b1278, isNewUser=true, redirectUrl=/mypage.html?is_new=true[39m
+1|teojabi- | [32m[Nest] 2669242  - [39m11/30/2026, 11:17:51 PM [32m    LOG[39m [38;5;3m[GoogleStrategy] [39m[32m구글 소셜 로그인 원본 응답 데이터: {"sub":"100242916044927325112","name":"남기동","given_name":"기동","family_name":"남","picture":"https://lh3.googleusercontent.com/a/ACg8ocL4Vxkipyu4ytCPmie6clpSkil6YYtFb4vv-zUIKWFONRMg8pyJew=s96-c","email":"kidong.nam@gmail.com","email_verified":true}[39m
+1|teojabi- | [32m[Nest] 2669242  - [39m11/30/2026, 11:17:51 PM [32m    LOG[39m [38;5;3m[AuthController] [39m[32m[social-signup] 소셜 콜백 수신 provider=google, payloadProvider=google, providerId=100242916044927325112[39m
+1|teojabi- | [32m[Nest] 2669242  - [39m11/30/2026, 11:17:51 PM [32m    LOG[39m [38;5;3m[AuthController] [39m[32m[social-signup] 기존 사용자 로그인 처리 userId=8b3b7ed3-7e53-4a84-90fd-3106690b1278, provider=google, providerId=100242916044927325112[39m
+1|teojabi- | [32m[Nest] 2669242  - [39m11/30/2026, 11:17:51 PM [32m    LOG[39m [38;5;3m[AuthController] [39m[32m[social-signup] 기존 사용자 로그인 완료 userId=8b3b7ed3-7e53-4a84-90fd-3106690b1278, redirectUrl=https://teojabi.com/index.html[39m
+1|teojabi- | [32m[Nest] 2669242  - [39m12/01/2026, 4:15:00 AM [32m    LOG[39m [38;5;3m[PreferencesService] [39m[32mProfiles rebuilt: 0/0[39m
+1|teojabi- | [32m[Nest] 2669242  - [39m12/01/2026, 9:00:05 AM [32m    LOG[39m [38;5;3m[MailService] [39m[32mMail sent requestId=20261201-R-01M8QEDHNG48GP9C9ZR6KKVMRE-10063 httpStatus=201[39m
+1|teojabi- | [32m[Nest] 2669242  - [39m12/01/2026, 9:00:08 AM [32m    LOG[39m [38;5;3m[MailService] [39m[32mMail sent requestId=20261201-R-01M8QEDKZX0Z1VFNTYW29SPEGB-10063 httpStatus=201[39m
+1|teojabi- | [32m[Nest] 2669242  - [39m12/01/2026, 9:00:08 AM [32m    LOG[39m [38;5;3m[MailService] [39m[32mMail sent requestId=20261201-R-01M8QEDM99QF9VCNR9KF729NJH-10063 httpStatus=201[39m
+1|teojabi- | [32m[Nest] 2669242  - [39m12/01/2026, 9:00:08 AM [32m    LOG[39m [38;5;3m[MailService] [39m[32mMail sent requestId=20261201-R-01M8QEDMJDD9HVGDB06XW5FNH8-10063 httpStatus=201[39m
+1|teojabi- | [32m[Nest] 2669242  - [39m12/01/2026, 9:00:09 AM [32m    LOG[39m [38;5;3m[MailService] [39m[32mMail sent requestId=20261201-R-01M8QEDMTK9TWQECTKESMAAG1K-10063 httpStatus=201[39m
+1|teojabi- | [32m[Nest] 2669242  - [39m12/01/2026, 9:00:09 AM [32m    LOG[39m [38;5;3m[NotificationsService] [39m[32mDaily notification sync: 5/120 emailed[39m
+1|teojabi- | [33m[Nest] 2669242  - [39m12/01/2026, 10:04:35 AM [33m   WARN[39m [38;5;3m[NaverStrategy] [39m[33m네이버 프로필 핵심 정보가 비어 있어 프로필 재조회 시도[39m
+1|teojabi- | [32m[Nest] 2669242  - [39m12/01/2026, 10:04:35 AM [32m    LOG[39m [38;5;3m[NaverStrategy] [39m[32m네이버 프로필 재조회 응답 데이터: {"resultcode":"00","message":"success","response":{"id":"55ZmFVYsUHIM8TDCpO_ky4k47Fr-xpfrMGfk0E01kI8","email":"delete9876@hotmail.com","mobile":"010-7901-8602","mobile_e164":"+821079018602","name":"윤성민"}}[39m
+1|teojabi- | [32m[Nest] 2669242  - [39m12/01/2026, 10:04:35 AM [32m    LOG[39m [38;5;3m[NaverStrategy] [39m[32m네이버 소셜 로그인 원본 응답 데이터: {"email":"delete9876@hotmail.com","id":"55ZmFVYsUHIM8TDCpO_ky4k47Fr-xpfrMGfk0E01kI8","resultcode":"00","message":"success","response":{"id":"55ZmFVYsUHIM8TDCpO_ky4k47Fr-xpfrMGfk0E01kI8","email":"delete9876@hotmail.com","mobile":"010-7901-8602","mobile_e164":"+821079018602","name":"윤성민"},"name":"윤성민"}[39m
+1|teojabi- | [32m[Nest] 2669242  - [39m12/01/2026, 10:04:35 AM [32m    LOG[39m [38;5;3m[AuthController] [39m[32m[social-signup] 소셜 콜백 수신 provider=naver, payloadProvider=naver, providerId=55ZmFVYsUHIM8TDCpO_ky4k47Fr-xpfrMGfk0E01kI8[39m
+1|teojabi- | [32m[Nest] 2669242  - [39m12/01/2026, 10:04:35 AM [32m    LOG[39m [38;5;3m[AuthController] [39m[32m[social-signup] 기존 사용자 로그인 처리 userId=6face2f1-1526-40ed-bea3-d96dac803171, provider=naver, providerId=55ZmFVYsUHIM8TDCpO_ky4k47Fr-xpfrMGfk0E01kI8[39m
+1|teojabi- | [32m[Nest] 2669242  - [39m12/01/2026, 10:04:35 AM [32m    LOG[39m [38;5;3m[AuthController] [39m[32m[social-signup] 기존 사용자 로그인 완료 userId=6face2f1-1526-40ed-bea3-d96dac803171, redirectUrl=https://teojabi.com/index.html[39m
+1|teojabi- | [32m[Nest] 2669242  - [39m12/01/2026, 10:05:34 AM [32m    LOG[39m [38;5;3m[GoogleStrategy] [39m[32m구글 소셜 로그인 원본 응답 데이터: {"sub":"114292823462677251885","name":"art yoon","given_name":"art","family_name":"yoon","picture":"https://lh3.googleusercontent.com/a/ACg8ocLye7z7vmzVlZQzw7-Ytjemo4g4HWa0suAM-ZilomjfvczkuDqx=s96-c","email":"zzangmandu5425@gmail.com","email_verified":true}[39m
+1|teojabi- | [32m[Nest] 2669242  - [39m12/01/2026, 10:05:34 AM [32m    LOG[39m [38;5;3m[AuthController] [39m[32m[social-signup] 소셜 콜백 수신 provider=google, payloadProvider=google, providerId=114292823462677251885[39m
+1|teojabi- | [32m[Nest] 2669242  - [39m12/01/2026, 10:05:34 AM [32m    LOG[39m [38;5;3m[AuthController] [39m[32m[social-signup] 기존 사용자 로그인 처리 userId=5de2321b-6b4a-4b14-993d-71ad375e12eb, provider=google, providerId=114292823462677251885[39m
+1|teojabi- | [32m[Nest] 2669242  - [39m12/01/2026, 10:05:34 AM [32m    LOG[39m [38;5;3m[AuthController] [39m[32m[social-signup] 기존 사용자 로그인 완료 userId=5de2321b-6b4a-4b14-993d-71ad375e12eb, redirectUrl=https://teojabi.com/index.html[39m
+1|teojabi- | [95m[Nest] 2669242  - [39m12/01/2026, 10:08:34 AM [95m  DEBUG[39m [38;5;3m[PublicDataService] [39m[95mgetLocationInfo called: pnu=1138010400103980006[39m
+1|teojabi- | [95m[Nest] 2669242  - [39m12/01/2026, 10:08:47 AM [95m  DEBUG[39m [38;5;3m[PublicDataService] [39m[95mgetLocationInfo called: pnu=1174010900104510008[39m
+1|teojabi- | [95m[Nest] 2669242  - [39m12/01/2026, 10:08:57 AM [95m  DEBUG[39m [38;5;3m[PublicDataService] [39m[95mgetLocationInfo called: pnu=1174010900104510008[39m
+1|teojabi- | [95m[Nest] 2669242  - [39m12/01/2026, 10:09:07 AM [95m  DEBUG[39m [38;5;3m[PublicDataService] [39m[95mgetLocationInfo called: pnu=1174010900104100186[39m
+1|teojabi- | [32m[Nest] 2669242  - [39m12/01/2026, 10:11:34 AM [32m    LOG[39m [38;5;3m[GoogleStrategy] [39m[32m구글 소셜 로그인 원본 응답 데이터: {"sub":"114329223319864223360","name":"TEOJABI","given_name":"TEOJABI","picture":"https://lh3.googleusercontent.com/a/ACg8ocLirDDEs_pxbbqJsr8DnfX6gXYUAnkbTZlgjQZhJBHepzBbmQ=s96-c","email":"teojabi@gmail.com","email_verified":true}[39m
+1|teojabi- | [32m[Nest] 2669242  - [39m12/01/2026, 10:11:34 AM [32m    LOG[39m [38;5;3m[AuthController] [39m[32m[social-signup] 소셜 콜백 수신 provider=google, payloadProvider=google, providerId=114329223319864223360[39m
+1|teojabi- | [32m[Nest] 2669242  - [39m12/01/2026, 10:11:34 AM [32m    LOG[39m [38;5;3m[AuthController] [39m[32m[social-signup] 기존 사용자 로그인 처리 userId=5cb3e37f-09c1-4d2d-bf34-7f68c015992f, provider=google, providerId=114329223319864223360[39m
+1|teojabi- | [32m[Nest] 2669242  - [39m12/01/2026, 10:11:34 AM [32m    LOG[39m [38;5;3m[AuthController] [39m[32m[social-signup] 기존 사용자 로그인 완료 userId=5cb3e37f-09c1-4d2d-bf34-7f68c015992f, redirectUrl=https://teojabi.com/curation.html[39m
+
+===== PM2 LOG: teojabi-data (tail) =====
+[TAILING] Tailing last 40 lines for [teojabi-data] process (change the value with --lines option)
+/root/.pm2/logs/teojabi-data-error.log last 40 lines:
+/root/.pm2/logs/teojabi-data-out.log last 40 lines:
+178|teojab | Teojabi data service ready
+
+===== SOCKET SUMMARY =====
+Total: 185
+TCP:   12 (estab 3, closed 1, orphaned 0, timewait 1)
+
+Transport Total     IP        IPv6
+RAW	  0         0         0        
+UDP	  5         5         0        
+TCP	  11        11        0        
+INET	  16        16        0        
+FRAG	  0         0         0        
+
+===== BACKEND LAYOUT =====
+-rw-r--r--   1 root root     65 Nov 30 00:33 .deploy-lock-hash
+drwxr-xr-x   3 1001 1001   4096 Nov 30 00:32 dist
+drwxr-xr-x 282 1001 1001  12288 Sep 24 09:33 node_modules
+===== DEPLOY LOCK HASH =====
+d6c483a9351ee6fd2121a7175ff242336d0fe43345223e2de5bee5d5a3b9ca91
+===== LAST DEPLOY DIAGNOSTICS =====
+none
+===== LISTENING PORTS =====
+State  Recv-Q Send-Q Local Address:Port Peer Address:PortProcess
+LISTEN 0      511          0.0.0.0:80        0.0.0.0:*          
+LISTEN 0      4096         0.0.0.0:111       0.0.0.0:*          
+LISTEN 0      4096         0.0.0.0:22        0.0.0.0:*          
+LISTEN 0      511        127.0.0.1:3001      0.0.0.0:*          
+LISTEN 0      4096      127.0.0.54:53        0.0.0.0:*          
+LISTEN 0      4096   127.0.0.53%lo:53        0.0.0.0:*          
+LISTEN 0      511        127.0.0.1:4173      0.0.0.0:*          
+LISTEN 0      511          0.0.0.0:443       0.0.0.0:*          
+===== LOCAL API TIMING =====
+health 200 0.001302
+health 200 0.000773
+health 200 0.000563
+health 200 0.000677
+health 200 0.000535
+activity 200 0.001401
+activity 200 0.001187
+activity 200 0.001192
+users_me 401 0.001802
+users_me 401 0.001503
+users_me 401 0.001400
+===== LOCAL NGINX HTTPS TIMING =====
+nginx_https_health 404 connect=0.000110 tls=0.005353 ttfb=0.007273 total=0.007316
+nginx_https_health 404 connect=0.000111 tls=0.004971 ttfb=0.006672 total=0.006715
+nginx_https_health 404 connect=0.000115 tls=0.004911 ttfb=0.006420 total=0.006460
+nginx_https_users 401 connect=0.000093 tls=0.004859 ttfb=0.006438 total=0.006477
+nginx_https_users 401 connect=0.000090 tls=0.004696 ttfb=0.006602 total=0.006643
+nginx_https_users 401 connect=0.000095 tls=0.004996 ttfb=0.006490 total=0.006532
+===== NGINX CONFIG (key) =====
+	# server_names_hash_bucket_size 64;
+	# server_name_in_redirect off;
+	ssl_protocols TLSv1 TLSv1.1 TLSv1.2 TLSv1.3; # Dropping SSLv3, ref: POODLE
+	ssl_prefer_server_ciphers on;
+#		listen     localhost:110;
+#		listen     localhost:143;
+limit_req_zone $binary_remote_addr zone=teojabi_api:10m rate=15r/s;
+limit_conn_zone $binary_remote_addr zone=teojabi_conn:10m;
+limit_req_status 429;
+limit_conn_status 429;
+    server_name api.teojabi.com;
+    limit_conn teojabi_conn 20;
+    limit_req zone=teojabi_api burst=40 nodelay;
+    location / {
+        proxy_pass http://127.0.0.1:3001;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection 'upgrade';
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header x-portone-signature $http_x_portone_signature;
+        proxy_set_header X-Portone-Signature $http_x_portone_signature;
+    listen 443 ssl; # managed by Certbot
+    ssl_certificate /etc/letsencrypt/live/api.teojabi.com/fullchain.pem; # managed by Certbot
+    ssl_certificate_key /etc/letsencrypt/live/api.teojabi.com/privkey.pem; # managed by Certbot
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem; # managed by Certbot
+    listen 80;
+    server_name api.teojabi.com;
+    limit_conn teojabi_conn 20;
+    limit_req zone=teojabi_api burst=40 nodelay;
+location ^~ /beta/ {
+    proxy_pass http://127.0.0.1:4173/;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+ssl_session_cache shared:le_nginx_SSL:10m;
+ssl_session_timeout 1440m;
+ssl_session_tickets off;
+ssl_protocols TLSv1.2 TLSv1.3;
+ssl_prefer_server_ciphers off;
+ssl_ciphers "ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:DHE-RSA-AES128-GCM-SHA256:DHE-RSA-AES256-GCM-SHA384";
+===== NGINX REALIP CONFIG =====
+set_real_ip_from 173.245.48.0/20;
+set_real_ip_from 103.21.244.0/22;
+set_real_ip_from 103.22.200.0/22;
+set_real_ip_from 103.31.4.0/22;
+set_real_ip_from 141.101.64.0/18;
+set_real_ip_from 108.162.192.0/18;
+set_real_ip_from 190.93.240.0/20;
+set_real_ip_from 188.114.96.0/20;
+set_real_ip_from 197.234.240.0/22;
+set_real_ip_from 198.41.128.0/17;
+set_real_ip_from 162.158.0.0/15;
+set_real_ip_from 104.16.0.0/13;
+set_real_ip_from 104.24.0.0/14;
+set_real_ip_from 172.64.0.0/13;
+set_real_ip_from 131.0.72.0/22;
+set_real_ip_from 2400:cb00::/32;
+set_real_ip_from 2606:4700::/32;
+set_real_ip_from 2803:f800::/32;
+set_real_ip_from 2405:b500::/32;
+set_real_ip_from 2405:8100::/32;
+set_real_ip_from 2a06:98c0::/29;
+set_real_ip_from 2c0f:f248::/32;
+real_ip_header CF-Connecting-IP;
+===== NGINX LIMIT LOGS (recent) =====
+2026/12/01 03:58:53 [error] 2448580#2448580: *184867 limiting requests, excess: 40.920 by zone "teojabi_api", client: 34.78.174.47, server: api.teojabi.com, request: "GET /storage/framework/sessions/ HTTP/1.1", host: "api.teojabi.com"
+2026/12/01 03:58:53 [error] 2448580#2448580: *184816 limiting requests, excess: 40.770 by zone "teojabi_api", client: 34.78.174.47, server: api.teojabi.com, request: "GET /storage/ovh-backups.json HTTP/1.1", host: "api.teojabi.com"
+2026/12/01 03:58:53 [error] 2448580#2448580: *184819 limiting requests, excess: 40.755 by zone "teojabi_api", client: 34.78.174.47, server: api.teojabi.com, request: "GET /storage/logs/web.log HTTP/1.1", host: "api.teojabi.com"
+2026/12/01 03:58:53 [error] 2448580#2448580: *184869 limiting requests, excess: 40.755 by zone "teojabi_api", client: 34.78.174.47, server: api.teojabi.com, request: "GET /storage/oauth-private.key HTTP/1.1", host: "api.teojabi.com"
+2026/12/01 03:58:53 [error] 2448580#2448580: *184868 limiting requests, excess: 40.695 by zone "teojabi_api", client: 34.78.174.47, server: api.teojabi.com, request: "GET /storage/oauth-public.key HTTP/1.1", host: "api.teojabi.com"
+2026/12/01 03:58:53 [error] 2448580#2448580: *184817 limiting requests, excess: 40.335 by zone "teojabi_api", client: 34.78.174.47, server: api.teojabi.com, request: "GET /store/app/etc/local.xml HTTP/1.1", host: "api.teojabi.com"
+2026/12/01 03:58:53 [error] 2448580#2448580: *184812 limiting requests, excess: 40.200 by zone "teojabi_api", client: 34.78.174.47, server: api.teojabi.com, request: "GET /.styleci.yml HTTP/1.1", host: "api.teojabi.com"
+2026/12/01 03:58:53 [error] 2448580#2448580: *184873 limiting requests, excess: 40.855 by zone "teojabi_api", client: 34.78.174.47, server: api.teojabi.com, request: "GET /.svn/wc.db HTTP/1.1", host: "api.teojabi.com"
+2026/12/01 03:58:53 [error] 2448580#2448580: *184872 limiting requests, excess: 40.480 by zone "teojabi_api", client: 34.78.174.47, server: api.teojabi.com, request: "GET /storage/sessions/ HTTP/1.1", host: "api.teojabi.com"
+2026/12/01 03:58:53 [error] 2448580#2448580: *184820 limiting requests, excess: 40.390 by zone "teojabi_api", client: 34.78.174.47, server: api.teojabi.com, request: "GET /system/storage/logs/error.log HTTP/1.1", host: "api.teojabi.com"
+2026/12/01 03:58:53 [error] 2448580#2448580: *184815 limiting requests, excess: 40.665 by zone "teojabi_api", client: 34.78.174.47, server: api.teojabi.com, request: "GET /textpattern/config.php HTTP/1.1", host: "api.teojabi.com"
+2026/12/01 03:58:53 [error] 2448580#2448580: *184887 limiting requests, excess: 40.425 by zone "teojabi_api", client: 34.78.174.47, server: api.teojabi.com, request: "GET /token.json HTTP/1.1", host: "api.teojabi.com"
+2026/12/01 03:58:53 [error] 2448580#2448580: *184888 limiting requests, excess: 40.900 by zone "teojabi_api", client: 34.78.174.47, server: api.teojabi.com, request: "GET /tox.ini HTTP/1.1", host: "api.teojabi.com"
+2026/12/01 03:58:53 [error] 2448580#2448580: *184821 limiting requests, excess: 40.765 by zone "teojabi_api", client: 34.78.174.47, server: api.teojabi.com, request: "GET /umbraco/mini-profiler-resources/results HTTP/1.1", host: "api.teojabi.com"
+2026/12/01 03:58:53 [error] 2448580#2448580: *184856 limiting requests, excess: 40.690 by zone "teojabi_api", client: 34.78.174.47, server: api.teojabi.com, request: "GET /uwsgi.ini HTTP/1.1", host: "api.teojabi.com"
+2026/12/01 03:58:53 [error] 2448580#2448580: *184865 limiting requests, excess: 40.645 by zone "teojabi_api", client: 34.78.174.47, server: api.teojabi.com, request: "GET /Vagrantfile HTTP/1.1", host: "api.teojabi.com"
+2026/12/01 03:58:53 [error] 2448580#2448580: *184824 limiting requests, excess: 40.540 by zone "teojabi_api", client: 34.78.174.47, server: api.teojabi.com, request: "GET /v2/keys/ HTTP/1.1", host: "api.teojabi.com"
+2026/12/01 03:58:53 [error] 2448580#2448580: *184818 limiting requests, excess: 40.240 by zone "teojabi_api", client: 34.78.174.47, server: api.teojabi.com, request: "GET /vendor/composer/installed.json HTTP/1.1", host: "api.teojabi.com"
+2026/12/01 03:58:53 [error] 2448580#2448580: *184823 limiting requests, excess: 40.090 by zone "teojabi_api", client: 34.78.174.47, server: api.teojabi.com, request: "GET /ventrilo_srv.ini HTTP/1.1", host: "api.teojabi.com"
+2026/12/01 03:58:53 [error] 2448580#2448580: *184866 limiting requests, excess: 40.910 by zone "teojabi_api", client: 34.78.174.47, server: api.teojabi.com, request: "GET /.viminfo HTTP/1.1", host: "api.teojabi.com"
+2026/12/01 03:58:53 [error] 2448580#2448580: *184810 limiting requests, excess: 40.445 by zone "teojabi_api", client: 34.78.174.47, server: api.teojabi.com, request: "GET /vite.config.ts HTTP/1.1", host: "api.teojabi.com"
+2026/12/01 03:58:53 [error] 2448580#2448580: *184825 limiting requests, excess: 40.510 by zone "teojabi_api", client: 34.78.174.47, server: api.teojabi.com, request: "GET /.vscode-server/data/Machine/settings.json HTTP/1.1", host: "api.teojabi.com"
+2026/12/01 03:58:53 [error] 2448580#2448580: *184816 limiting requests, excess: 40.345 by zone "teojabi_api", client: 34.78.174.47, server: api.teojabi.com, request: "GET /.vscode/tasks.json HTTP/1.1", host: "api.teojabi.com"
+2026/12/01 03:58:53 [error] 2448580#2448580: *184817 limiting requests, excess: 40.880 by zone "teojabi_api", client: 34.78.174.47, server: api.teojabi.com, request: "GET /webmail/logs/errors.log HTTP/1.1", host: "api.teojabi.com"
+2026/12/01 03:58:53 [error] 2448580#2448580: *184811 limiting requests, excess: 40.685 by zone "teojabi_api", client: 34.78.174.47, server: api.teojabi.com, request: "GET /.wget-hsts HTTP/1.1", host: "api.teojabi.com"
+2026/12/01 03:58:53 [error] 2448580#2448580: *184820 limiting requests, excess: 40.505 by zone "teojabi_api", client: 34.78.174.47, server: api.teojabi.com, request: "GET /.wgetrc HTTP/1.1", host: "api.teojabi.com"
+2026/12/01 03:58:53 [error] 2448580#2448580: *184822 limiting requests, excess: 40.325 by zone "teojabi_api", client: 34.78.174.47, server: api.teojabi.com, request: "GET /.wp-env.json HTTP/1.1", host: "api.teojabi.com"
+2026/12/01 03:58:53 [error] 2448580#2448580: *184815 limiting requests, excess: 40.130 by zone "teojabi_api", client: 34.78.174.47, server: api.teojabi.com, request: "GET /ws-config.example.json HTTP/1.1", host: "api.teojabi.com"
+2026/12/01 03:58:54 [error] 2448580#2448580: *184824 limiting requests, excess: 40.785 by zone "teojabi_api", client: 34.78.174.47, server: api.teojabi.com, request: "GET /ws_ftp.ini HTTP/1.1", host: "api.teojabi.com"
+2026/12/01 03:58:54 [error] 2448580#2448580: *184818 limiting requests, excess: 40.395 by zone "teojabi_api", client: 34.78.174.47, server: api.teojabi.com, request: "GET /ws_ftp.log HTTP/1.1", host: "api.teojabi.com"
+===== NGINX ACCESS (last 15) =====
+49.170.29.173 - - [01/Dec/2026:10:43:26 +0900] "PUT /api/v1/discovery/condition/primary HTTP/1.1" 200 14 "https://teojabi.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36"
+52.190.141.35 - - [01/Dec/2026:10:45:19 +0900] "GET /api/v1/users/me HTTP/1.1" 401 43 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+127.0.0.1 - - [01/Dec/2026:10:46:58 +0900] "GET /api/health HTTP/1.1" 404 73 "-" "curl/8.5.0"
+127.0.0.1 - - [01/Dec/2026:10:46:58 +0900] "GET /api/health HTTP/1.1" 404 73 "-" "curl/8.5.0"
+127.0.0.1 - - [01/Dec/2026:10:46:58 +0900] "GET /api/health HTTP/1.1" 404 73 "-" "curl/8.5.0"
+127.0.0.1 - - [01/Dec/2026:10:46:58 +0900] "GET /api/v1/users/me HTTP/1.1" 401 43 "-" "curl/8.5.0"
+127.0.0.1 - - [01/Dec/2026:10:46:58 +0900] "GET /api/v1/users/me HTTP/1.1" 401 43 "-" "curl/8.5.0"
+127.0.0.1 - - [01/Dec/2026:10:46:58 +0900] "GET /api/v1/users/me HTTP/1.1" 401 43 "-" "curl/8.5.0"
+172.171.107.89 - - [01/Dec/2026:10:47:01 +0900] "GET /api/v1/users/me HTTP/1.1" 401 43 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+127.0.0.1 - - [01/Dec/2026:10:48:38 +0900] "GET /api/health HTTP/1.1" 404 73 "-" "curl/8.5.0"
+127.0.0.1 - - [01/Dec/2026:10:48:38 +0900] "GET /api/health HTTP/1.1" 404 73 "-" "curl/8.5.0"
+127.0.0.1 - - [01/Dec/2026:10:48:38 +0900] "GET /api/health HTTP/1.1" 404 73 "-" "curl/8.5.0"
+127.0.0.1 - - [01/Dec/2026:10:48:38 +0900] "GET /api/v1/users/me HTTP/1.1" 401 43 "-" "curl/8.5.0"
+127.0.0.1 - - [01/Dec/2026:10:48:38 +0900] "GET /api/v1/users/me HTTP/1.1" 401 43 "-" "curl/8.5.0"
+127.0.0.1 - - [01/Dec/2026:10:48:38 +0900] "GET /api/v1/users/me HTTP/1.1" 401 43 "-" "curl/8.5.0"
+REPORT_DONE
+
+===== RUNNER -> PUBLIC API =====
+--- plain curl (deploy check style) ---
+403 0.125275s  https://api.teojabi.com/api/v1/users/me
+403 0.047970s  https://api.teojabi.com/api/v1/architects
+403 0.044693s  https://api.teojabi.com/beta/api/health
+403 0.100164s  https://teojabi.com/
+--- with Origin header ---
+403 0.060005s  /api/v1/users/me (Origin)
+--- with browser user agent ---
+401 5.479231s  /api/v1/users/me (browser UA)
+--- response headers (api /api/v1/users/me) ---
+HTTP/2 403 
+date: Tue, 01 Dec 2026 01:48:44 GMT
+content-type: text/html; charset=UTF-8
+content-length: 5312
+accept-ch: Sec-CH-UA-Bitness, Sec-CH-UA-Arch, Sec-CH-UA-Full-Version, Sec-CH-UA-Mobile, Sec-CH-UA-Model, Sec-CH-UA-Platform-Version, Sec-CH-UA-Full-Version-List, Sec-CH-UA-Platform, Sec-CH-UA, UA-Bitness, UA-Arch, UA-Full-Version, UA-Mobile, UA-Model, UA-Platform-Version, UA-Platform, UA
+cf-mitigated: challenge
+content-security-policy: default-src 'none'; script-src 'nonce-KGAqZF9PiN8QMudZJKJ4Gz' 'unsafe-eval' https://challenges.cloudflare.com; script-src-attr 'none'; style-src 'unsafe-inline'; img-src 'self' https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com; frame-src 'self' https://challenges.cloudflare.com blob:; child-src 'self' https://challenges.cloudflare.com blob:; worker-src blob:; form-action http: https:; base-uri 'self'
+server: cloudflare
+critical-ch: Sec-CH-UA-Bitness, Sec-CH-UA-Arch, Sec-CH-UA-Full-Version, Sec-CH-UA-Mobile, Sec-CH-UA-Model, Sec-CH-UA-Platform-Version, Sec-CH-UA-Full-Version-List, Sec-CH-UA-Platform, Sec-CH-UA, UA-Bitness, UA-Arch, UA-Full-Version, UA-Mobile, UA-Model, UA-Platform-Version, UA-Platform, UA
+cross-origin-embedder-policy: require-corp
+cross-origin-opener-policy: same-origin
+cross-origin-resource-policy: same-origin
+origin-agent-cluster: ?1
+permissions-policy: accelerometer=(),camera=(),clipboard-read=(),clipboard-write=(),geolocation=(),gyroscope=(),hid=(),magnetometer=(),microphone=(),payment=(),publickey-credentials-get=(),screen-wake-lock=(),serial=(),sync-xhr=(),usb=(),xr-spatial-tracking=*
+referrer-policy: same-origin
+server-timing: chlray;desc="a62e6e6cfa80a390"
+x-content-type-options: nosniff
+x-frame-options: SAMEORIGIN
+report-to: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=oVNReOByH%2BpveyjZUdzze0fdnK%2FiTlU0VXqH%2FluRtEMzULoqIs8cJ%2FLvog9fnG5TnhQF4TNRmda2Chi0G7UYijKvJ8Wdpq5PPLV%2BKlqkUbkyOHparK%2BZURSQUPnFV4KL3c0%3D"}]}
+nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
+cf-ray: a62e6e6cfa80a390-SEA
+alt-svc: h3=":443"; ma=86400
+
