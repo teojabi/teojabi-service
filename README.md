@@ -49,6 +49,8 @@ teojabi-service/
 | 04 | [네이버 지도 v3 설정](docs/guide/04-naver-map-setup.md) | Maps JS API v3 발급, SDK 로드, 검색 API 프록시 |
 | 05 | [공공데이터 배치 운영](docs/guide/05-public-data-batch.md) | CSV 벌크 로드, 스테이징 테이블, CRON 스케줄러 |
 | 06 | [배포 가이드](docs/guide/06-deployment.md) | Porkbun FTP, NCP SSH, GitHub Actions 자동 배포 |
+| 07 | [백엔드 DNS·SSL 설정](docs/guide/07-backend-dns-ssl.md) | api.teojabi.com DNS, nginx, Let's Encrypt |
+| 08 | [API 지연 재발 대응 런북](docs/guide/08-api-latency-runbook.md) | Cloudflare Tunnel, 정적 캐시, 진단·복구·대안 |
 
 ## 빠른 시작
 

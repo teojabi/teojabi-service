@@ -2,6 +2,8 @@
 
 이 문서는 터잡이 서비스의 배포 파이프라인(CI/CD)과 인프라 호스팅 아키텍처를 정의합니다.
 
+> **2026-12-01 현행 구조**: 프론트엔드는 GitHub Pages + Cloudflare, API는 Cloudflare Tunnel을 통해 NCP로 연결됩니다. 장애 대응은 [API 지연 재발 대응 런북](../guide/08-api-latency-runbook.md)을 참고하세요.
+
 ---
 
 ## 1. 인프라 호스팅 구성

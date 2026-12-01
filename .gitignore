@@ -17,6 +17,7 @@ node_modules/
 *.dpapi
 secrets/
 *service-account*.json
+cloudflare*.txt
 
 # Build outputs
 dist/
