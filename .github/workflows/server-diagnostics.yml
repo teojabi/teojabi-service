@@ -98,6 +98,12 @@ jobs:
             done
             echo "===== NGINX CONFIG (key) ====="
             sudo -n nginx -T 2>/dev/null | grep -E 'server_name|listen |ssl_|proxy_pass|limit_|keepalive|resolver|location |proxy_http_version|proxy_set_header' | head -120 || true
+            echo "===== NGINX REALIP CONFIG ====="
+            sudo -n nginx -T 2>/dev/null | grep -E 'real_ip|set_real_ip_from|CF-Connecting' || true
+            echo "===== NGINX LIMIT LOGS (recent) ====="
+            sudo -n grep -hE 'limiting (requests|connections)' /var/log/nginx/error.log /var/log/nginx/error.log.1 2>/dev/null | tail -30 || true
+            echo "===== NGINX ACCESS (last 15) ====="
+            sudo -n tail -15 /var/log/nginx/access.log 2>/dev/null || true
             echo "REPORT_DONE"
           } 2>&1
           exit 0
