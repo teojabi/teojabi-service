@@ -39,10 +39,12 @@ jobs:
             rm -f /tmp/cloudflared
           fi
           cloudflared --version
-          if systemctl list-unit-files 2>/dev/null | grep -q '^cloudflared.service'; then
-            $SUDO cloudflared service uninstall >/dev/null 2>&1 || true
+          if ! systemctl is-active --quiet cloudflared; then
+            if systemctl list-unit-files 2>/dev/null | grep -q '^cloudflared.service'; then
+              $SUDO cloudflared service uninstall >/dev/null 2>&1 || true
+            fi
+            $SUDO cloudflared service install "$TOKEN"
           fi
-          $SUDO cloudflared service install "$TOKEN"
           $SUDO systemctl enable --now cloudflared
           sleep 3
           $SUDO systemctl --no-pager --full status cloudflared | head -30 || true
