@@ -28,7 +28,7 @@ jobs:
             "${{ secrets.NCP_SSH_USER }}@${{ secrets.NCP_SSH_HOST }}:/tmp/cf_tunnel_token"
           sshpass -e ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
             -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
-            "${{ secrets.NCP_SSH_USER }}@${{ secrets.NCP_SSH_HOST }} 'bash -s' <<'REMOTE'
+            "${{ secrets.NCP_SSH_USER }}@${{ secrets.NCP_SSH_HOST }}" 'bash -s' <<'REMOTE'
           set -euo pipefail
           TOKEN="$(cat /tmp/cf_tunnel_token)"
           rm -f /tmp/cf_tunnel_token
