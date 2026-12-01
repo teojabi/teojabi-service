@@ -89,6 +89,15 @@ jobs:
             for i in 1 2 3; do
               timeout 10 curl -sS -o /dev/null -w "users_me %{http_code} %{time_total}\n" -H 'Host: api.teojabi.com' -H 'Origin: https://teojabi.com' http://127.0.0.1:3001/api/v1/users/me 2>&1 || true
             done
+            echo "===== LOCAL NGINX HTTPS TIMING ====="
+            for i in 1 2 3; do
+              timeout 10 curl -k -sS -o /dev/null -w "nginx_https_health %{http_code} connect=%{time_connect} tls=%{time_appconnect} ttfb=%{time_starttransfer} total=%{time_total}\n" --resolve api.teojabi.com:443:127.0.0.1 https://api.teojabi.com/api/health 2>&1 || true
+            done
+            for i in 1 2 3; do
+              timeout 10 curl -k -sS -o /dev/null -w "nginx_https_users %{http_code} connect=%{time_connect} tls=%{time_appconnect} ttfb=%{time_starttransfer} total=%{time_total}\n" --resolve api.teojabi.com:443:127.0.0.1 https://api.teojabi.com/api/v1/users/me 2>&1 || true
+            done
+            echo "===== NGINX CONFIG (key) ====="
+            sudo -n nginx -T 2>/dev/null | grep -E 'server_name|listen |ssl_|proxy_pass|limit_|keepalive|resolver|location |proxy_http_version|proxy_set_header' | head -120 || true
             echo "REPORT_DONE"
           } 2>&1
           exit 0
