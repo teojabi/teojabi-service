@@ -46,10 +46,8 @@ jobs:
           $SUDO systemctl enable --now cloudflared
           sleep 3
           $SUDO systemctl --no-pager --full status cloudflared | head -30 || true
-          if ! grep -Rqs 'set_real_ip_from 127.0.0.1' /etc/nginx 2>/dev/null; then
-            printf '%s\n' 'set_real_ip_from 127.0.0.1;' 'set_real_ip_from ::1;' 'real_ip_header CF-Connecting-IP;' | $SUDO tee /etc/nginx/conf.d/zz-cloudflare-tunnel-realip.conf >/dev/null
-            $SUDO nginx -t && $SUDO systemctl reload nginx
-          fi
+          printf '%s\n' 'set_real_ip_from 127.0.0.1;' 'set_real_ip_from ::1;' | $SUDO tee /etc/nginx/conf.d/zz-cloudflare-tunnel-realip.conf >/dev/null
+          $SUDO nginx -t && $SUDO systemctl reload nginx
           REMOTE
 
       - name: Probe tunnel / API
