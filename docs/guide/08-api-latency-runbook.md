@@ -3,6 +3,7 @@
 이 문서는 `teojabi.com` / `api.teojabi.com`이 갑자기 느려질 때 원인을 빠르게 분리하고, 이미 적용한 완화책을 재적용하거나 대안으로 전환하기 위한 운영 문서입니다.
 
 - 최초 작성: 2026-12-01
+- 최근 갱신: 2026-12-07
 - 대상: 프론트엔드, NCP API, Cloudflare, Cloudflare Tunnel
 - 관련 워크플로: `Server Diagnostics`, `Cloudflare Tunnel Setup`, `API Latency Check`
 - 관련 스크립트: `scripts/check_api_latency.py`
@@ -211,6 +212,8 @@ sudo systemctl enable --now cloudflared
 `CF_TUNNEL_TOKEN`은 GitHub Secret에만 있다. 터미널 히스토리/로그에 남기지 않는다.
 가장 안전한 방법은 **Actions → Cloudflare Tunnel Setup → Run workflow** 재실행이다.
 
+> **2026-12-07 재발 사례**: NCP의 `/etc/cloudflared/token`이 없어져 `cloudflared`가 5초마다 재시작했고, API는 1033/530, 로그인은 실패했다. `Cloudflare Tunnel Setup` 재실행으로 GitHub Secret에서 토큰을 복원해 해결했다. **이 파일은 절대 삭제하지 않는다.** 삭제된 경우 위 워크플로가 자동으로 다시 만든다.
+
 3. 즉시 복구가 필요하면 DNS를 기존 A 레코드로 임시 롤백:
 
 ```text
@@ -311,6 +314,8 @@ access_log /var/log/nginx/access.log timed;
 
 - Cloudflare API 토큰은 필요한 권한만, **1일 TTL**, 작업 후 Revoke
 - 토큰 파일은 `.gitignore` 대상 (`cloudflare*.txt`)이며 커밋 금지
+- **삭제해도 되는 것**: Cloudflare API 토큰(`cloudflare.txt`)
+- **삭제하면 안 되는 것**: GitHub Secret `CF_TUNNEL_TOKEN`, NCP `/etc/cloudflared/token` (터널 토큰)
 - Tunnel 토큰은 GitHub Secret `CF_TUNNEL_TOKEN`과 NCP `/etc/cloudflared/token`에만 존재
 - Tunnel 토큰이 의심되면 Cloudflare Dashboard에서 터널 토큰 회전 후 워크플로 재실행
 - NCP nginx `real_ip`는 Cloudflare 대역 + `127.0.0.1`/`::1`만 신뢰
@@ -324,3 +329,4 @@ access_log /var/log/nginx/access.log timed;
 | 날짜 | 변경 |
 |---|---|
 | 2026-12-01 | 정적 `.mjs` Cache Rule 적용, Cloudflare Tunnel 전환, nginx real IP 보정, 런북/점검 스크립트 추가 |
+| 2026-12-07 | `/etc/cloudflared/token` 유실로 Tunnel 1033/530 발생. Tunnel Setup 강제 재설치로 복구. 점검 스크립트에 Tunnel 장애 힌트 추가 |

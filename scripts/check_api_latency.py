@@ -25,11 +25,11 @@ def fetch(url, timeout):
     started = time.perf_counter()
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
-            response.read()
-            return response.status, time.perf_counter() - started, dict(response.headers)
+            body = response.read(2048).decode("utf-8", errors="replace")
+            return response.status, time.perf_counter() - started, dict(response.headers), body
     except urllib.error.HTTPError as error:
-        error.read()
-        return error.code, time.perf_counter() - started, dict(error.headers)
+        body = error.read(2048).decode("utf-8", errors="replace")
+        return error.code, time.perf_counter() - started, dict(error.headers), body
 
 
 def main():
@@ -51,11 +51,19 @@ def main():
         times = [sample[1] for sample in samples]
         statuses = [sample[0] for sample in samples]
         headers = samples[-1][2]
+        body = samples[-1][3]
         status = statistics.mode(statuses)
         median = statistics.median(times)
         status_ok = status in target["expected"]
         latency_ok = median <= args.threshold
         cache_status = headers.get("cf-cache-status", headers.get("CF-Cache-Status", ""))
+
+        hint = ""
+        if not status_ok:
+            if status in range(520, 531) or "Cloudflare Tunnel error" in body or "1033" in body or "1030" in body:
+                hint = "tunnel_down: run Cloudflare Tunnel Setup and check /etc/cloudflared/token"
+            elif status == 403:
+                hint = "check Origin header and Cloudflare WAF/Security Events"
 
         if not status_ok or not latency_ok:
             failed = True
@@ -69,6 +77,7 @@ def main():
                 "min_s": round(min(times), 4),
                 "max_s": round(max(times), 4),
                 "cf_cache_status": cache_status,
+                "hint": hint,
                 "ok": status_ok and latency_ok,
             }
         )
@@ -83,6 +92,7 @@ def main():
                 f"median={item['median_s']:.3f}s min={item['min_s']:.3f}s "
                 f"max={item['max_s']:.3f}s cache={item['cf_cache_status'] or '-'} "
                 f"ok={item['ok']}"
+                + (f" hint={item['hint']}" if item["hint"] else "")
             )
         if any(item["name"] == "static_app_mjs" and item["cf_cache_status"] not in ("HIT", "REVALIDATED") for item in results):
             print("warning: static assets are not served from Cloudflare cache", file=sys.stderr)
