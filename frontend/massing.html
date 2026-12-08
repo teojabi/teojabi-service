@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="theme-color" content="#F7F8FA">
+  <title>3D 신축 매스 검토 (개발용) | 터잡이</title>
+  <style>
+    :root{--primary:#2563eb;--primary-2:#1e40af;--line:#e3e8ef;--muted:#64748b;--text:#0f172a;--card:#ffffff;--paper:#f3f5f9;--warn:#b45309}
+    *{box-sizing:border-box}
+    html,body{margin:0;height:100%}
+    body{font-family:"Pretendard","Malgun Gothic",system-ui,sans-serif;color:var(--text);background:var(--paper)}
+    [hidden]{display:none!important}
+    /* gate */
+    #gate{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(circle at 30% 20%,#eef4ff,#f3f5f9 60%);z-index:50}
+    .gate-card{width:min(360px,88vw);padding:28px;border:1px solid var(--line);border-radius:18px;background:var(--card);box-shadow:0 24px 60px rgba(15,23,42,.12)}
+    .gate-card h1{font-size:18px;margin:0 0 6px}
+    .gate-card p{font-size:12px;color:var(--muted);line-height:1.6;margin:0 0 16px}
+    .gate-card input{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:14px}
+    .gate-card button{margin-top:12px;width:100%;padding:12px;border:0;border-radius:10px;background:var(--primary);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+    .gate-card button:hover{background:var(--primary-2)}
+    #gate-msg{min-height:16px;margin-top:10px;font-size:12px;color:#dc2626}
+    /* app */
+    #app{display:flex;flex-direction:column;height:100%}
+    header{display:flex;align-items:center;gap:14px;padding:12px 18px;border-bottom:1px solid var(--line);background:var(--card);flex-wrap:wrap}
+    header h1{font-size:16px;margin:0;white-space:nowrap}
+    header .tag{font-size:11px;padding:3px 8px;border-radius:999px;background:#fef3c7;color:var(--warn);font-weight:700}
+    header .note{font-size:11px;color:var(--muted);line-height:1.4;flex:1;min-width:220px}
+    .search{display:flex;gap:6px}
+    .search input{padding:9px 10px;border:1px solid var(--line);border-radius:9px;font:inherit;font-size:13px;width:230px}
+    .search button{padding:9px 14px;border:0;border-radius:9px;background:var(--primary);color:#fff;font:inherit;font-weight:700;font-size:13px;cursor:pointer}
+    .search button:hover{background:var(--primary-2)}
+    .body{display:flex;flex:1;min-height:0}
+    #scene{position:relative;flex:1;min-width:0;cursor:grab;touch-action:none;user-select:none}
+    #scene:active{cursor:grabbing}
+    #scene canvas{display:block}
+    .hint{position:absolute;left:14px;bottom:12px;font-size:11px;color:var(--muted);background:rgba(255,255,255,.8);padding:6px 10px;border-radius:8px;pointer-events:none}
+    .panel{width:330px;flex-shrink:0;border-left:1px solid var(--line);background:var(--card);overflow:auto;padding:16px}
+    .status{font-size:12px;padding:10px 12px;border-radius:10px;background:#eef4ff;color:var(--primary-2);margin-bottom:14px;line-height:1.5}
+    .status.err{background:#fef2f2;color:#b91c1c}
+    .gauges{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
+    .gauge{border:1px solid var(--line);border-radius:12px;padding:12px}
+    .gauge span{font-size:11px;color:var(--muted);display:block}
+    .gauge b{font-size:22px;display:block;margin-top:4px;letter-spacing:-.5px}
+    .gauge small{font-size:11px;color:var(--muted)}
+    .gauge.wide{grid-column:1/-1}
+    .ctl{margin-bottom:16px}
+    .ctl label{display:flex;justify-content:space-between;font-size:12px;font-weight:700;margin-bottom:6px}
+    .ctl label b{color:var(--primary);font-size:13px}
+    .ctl input[type=range]{width:100%;accent-color:var(--primary)}
+    .ctl .sub{font-size:11px;color:var(--muted);margin-top:3px}
+    .panel h2{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:20px 0 8px}
+    .disclaimer{font-size:11px;color:var(--muted);line-height:1.6;border-top:1px solid var(--line);padding-top:12px;margin-top:6px}
+    @media(max-width:760px){.body{flex-direction:column}.panel{width:auto;border-left:0;border-top:1px solid var(--line);max-height:52%}#scene{min-height:44vh}.search input{width:150px}}
+  </style>
+</head>
+<body>
+  <div id="gate">
+    <form class="gate-card" id="gate-form">
+      <h1>3D 신축 매스 검토 <span style="font-size:11px;color:var(--muted)">개발용</span></h1>
+      <p>제작 중인 화면입니다. 확인용 암호를 입력하세요. (외부 사용자 비공개)</p>
+      <input id="gate-input" type="password" autocomplete="off" placeholder="접근 암호">
+      <button type="submit">들어가기</button>
+      <div id="gate-msg"></div>
+    </form>
+  </div>
+
+  <div id="app" hidden>
+    <header>
+      <h1>3D 신축 매스</h1>
+      <span class="tag">법규 기준 참고</span>
+      <span class="note">용적률·건폐율·높이로 지어지는 덩어리를 봅니다. 실제 허가 규모가 아니며 사선·일조·도로 후퇴는 확인이 필요합니다.</span>
+      <div class="search">
+        <input id="q" type="text" placeholder="주소 또는 PNU(19자리)">
+        <button id="q-btn" type="button">필지 불러오기</button>
+      </div>
+    </header>
+    <div class="body">
+      <div id="scene"><div class="hint">파란 덩어리 = 신축 매스 · 회색 = 주변 건물 · 좌드래그 회전 · 우드래그/Shift+드래그 이동 · 휠 확대 · 방향키 이동</div></div>
+      <aside class="panel">
+        <div class="status" id="status">데모 필지로 표시 중입니다. 배포 환경(teojabi.com)에서는 주소로 실제 필지를 불러올 수 있어요.</div>
+        <div class="gauges">
+          <div class="gauge"><span>대지면적</span><b id="g-area">-</b><small>㎡</small></div>
+          <div class="gauge"><span>건폐율</span><b id="g-bcr">-</b><small>% · 건축면적 <span id="g-foot">-</span>㎡</small></div>
+          <div class="gauge"><span>용적률</span><b id="g-far">-</b><small>% · 연면적 <span id="g-floor">-</span>㎡</small></div>
+          <div class="gauge"><span>층수 / 높이</span><b id="g-floors">-</b><small>층 · <span id="g-height">-</span>m</small></div>
+        </div>
+
+        <h2>계획 조건</h2>
+        <div class="ctl">
+          <label>건폐율 <b id="v-bcr">60%</b></label>
+          <input id="s-bcr" type="range" min="20" max="80" step="1" value="60">
+          <div class="sub">대지 대비 건축면적 비율</div>
+        </div>
+        <div class="ctl">
+          <label>용적률 <b id="v-far">250%</b></label>
+          <input id="s-far" type="range" min="50" max="1200" step="10" value="250">
+          <div class="sub">대지 대비 연면적 비율</div>
+        </div>
+        <div class="ctl">
+          <label>높이 제한 <b id="v-h">제한 없음</b></label>
+          <input id="s-h" type="range" min="0" max="150" step="1" value="0">
+          <div class="sub">가로구역·지구단위 높이 (0 = 미적용)</div>
+        </div>
+        <div class="ctl">
+          <label>층고 <b id="v-fh">3.3m</b></label>
+          <input id="s-fh" type="range" min="2.8" max="4.5" step="0.1" value="3.3">
+          <div class="sub">1개 층 높이</div>
+        </div>
+
+        <div class="disclaimer">
+          화면의 매스는 <b>입력·공공자료 기반 참고값</b>입니다. 실제 건축 가능 규모는 도로·주차·건축선·일조·채광·개별 법령·지구단위계획 세부 내용에 따라 달라집니다. 인허가 판단은 건축사·전문가와 확인하세요.
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+  (function(){
+    // 개발용 간이 잠금(클라이언트). 진짜 비공개는 Cloudflare Access 권장.
+    var EXPECTED='29cef2e66bb6e50dada67db9661a1771e6d6c09a18d288d338f5ad0f51abffb2';
+    var gate=document.getElementById('gate'),app=document.getElementById('app'),
+        form=document.getElementById('gate-form'),input=document.getElementById('gate-input'),msg=document.getElementById('gate-msg');
+    function sha256(s){try{return crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)).then(function(b){return Array.prototype.map.call(new Uint8Array(b),function(x){return x.toString(16).padStart(2,'0')}).join('');});}catch(e){return Promise.resolve(null);}}
+    function unlock(){gate.hidden=true;app.hidden=false;try{sessionStorage.setItem('tj_massing_ok','1')}catch(e){};import('./massing.mjs').catch(function(err){app.hidden=true;gate.hidden=false;msg.textContent='3D 모듈 로드 실패: '+err.message;});}
+    try{if(sessionStorage.getItem('tj_massing_ok')==='1')unlock();}catch(e){}
+    form.addEventListener('submit',function(e){e.preventDefault();msg.textContent='가져오는 중';sha256(input.value.trim()).then(function(h){if(h===null){msg.textContent='이 환경에서는 잠금 확인이 안 됩니다. localhost 또는 https로 여세요.';return;}if(h===EXPECTED){msg.textContent='';unlock();}else{msg.textContent='암호가 맞지 않습니다.';input.value='';}});});
+  })();
+  </script>
+</body>
+</html>

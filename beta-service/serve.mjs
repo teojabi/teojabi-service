@@ -19,6 +19,7 @@ import { selectedCatalog, validListingId } from './selected-catalog.mjs';
 import { DISTRICTS } from './policy.mjs';
 import { serviceConfig, allowedOrigin, allowedReferer, authorizeCuration, authorizeUser } from './server-access.mjs';
 import { checkPremiumAccess } from './premium-guard.mjs';
+import { buildScene as buildMassingScene } from './vworld-scene.mjs';
 const service=serviceConfig();
 // Origin·Referer 없는 비브라우저 요청 차단. 긴급 시 TEOJABI_API_GUARD=off 로 해제한다.
 const apiGuardOn=process.env.TEOJABI_API_GUARD!=='off';
@@ -617,6 +618,14 @@ createServer(async (request, response) => {
       const clientId=override?.clientId||process.env.NAVER_MAP_CLIENT_ID||existing||'';
       send(response,request,{clientId:/^[a-zA-Z0-9_-]{4,80}$/.test(clientId)&&!/YOUR|PLACEHOLDER/i.test(clientId)?clientId:'',authMode:override?.authMode==='legacy'?'legacy':'current',accountApiBase:process.env.DISCOVERY_API_BASE||''});
     } catch {send(response,request,{clientId:''});}
+    return;
+  }
+  if (path==='/api/scene') {
+    const q=new URL(request.url,'http://localhost').searchParams.get('q')||'';
+    try {
+      const scene=await buildMassingScene(q);
+      send(response,request,scene,scene.status==='ready'?200:scene.status==='empty'?400:404);
+    } catch { send(response,request,{status:'error'},503); }
     return;
   }
   if (path==='/api/site-parcels') {

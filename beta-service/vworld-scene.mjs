@@ -1,0 +1,140 @@
+// vworld-scene.mjs — 3D 매스용 VWorld 프록시 (beta-service 측).
+//   필지(연속지적도) + 주변 건물(건물통합정보)을 서버측에서 조회해 JSON으로 반환.
+//   VWorld 키는 teojabi.com 도메인 등록된 개발키. 운영 전 VWORLD_KEY 환경변수로 교체/회전 권장.
+import https from 'node:https';
+
+const VWORLD_KEY = process.env.VWORLD_KEY || '5DC81489-6568-473C-BB3D-3D2C651F18DD';
+const VWORLD_DOMAIN = process.env.VWORLD_DOMAIN || 'teojabi.com';
+const WEBMERC = 20037508.342789244;
+
+const lonLatTo3857 = (lon, lat) => [lon * WEBMERC / 180, Math.log(Math.tan((90 + lat) * Math.PI / 360)) * WEBMERC / Math.PI];
+const m3857ToLonLat = (x, y) => [x / WEBMERC * 180, Math.atan(Math.sinh(y / WEBMERC * Math.PI)) * 180 / Math.PI];
+
+function httpsGet(url, redirects = 0) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(url, { headers: { 'User-Agent': 'teojabi-massing/1.0' } }, (res) => {
+      const code = res.statusCode || 0;
+      if (code >= 300 && code < 400 && res.headers.location && redirects < 3) {
+        res.resume();
+        resolve(httpsGet(new URL(res.headers.location, url).toString(), redirects + 1));
+        return;
+      }
+      let data = '';
+      res.setEncoding('utf8');
+      res.on('data', (c) => { data += c; });
+      res.on('end', () => resolve(data));
+    });
+    req.on('error', reject);
+    req.setTimeout(30000, () => req.destroy(new Error('vworld timeout')));
+  });
+}
+async function httpsJson(url) {
+  try { return JSON.parse(await httpsGet(url)); } catch { return null; }
+}
+
+async function geocode(address) {
+  for (const type of ['PARCEL', 'ROAD']) {
+    const u = `https://api.vworld.kr/req/address?service=address&request=getcoord&version=2.0&crs=epsg:4326`
+      + `&address=${encodeURIComponent(address)}&format=json&type=${type}&key=${VWORLD_KEY}&domain=${VWORLD_DOMAIN}`;
+    const j = await httpsJson(u);
+    if (j && j.response && j.response.status === 'OK') {
+      const p = j.response.result.point;
+      const lc = j.response.refined && j.response.refined.structure && j.response.refined.structure.level4LC;
+      return { lat: Number(p.y), lng: Number(p.x), pnu: /^\d{19}$/.test(lc || '') ? lc : null };
+    }
+  }
+  return null;
+}
+
+function parseCoords(s) {
+  return String(s).trim().split(/\s+/).map((pair) => {
+    const [x, y] = pair.split(',').map(Number);
+    return (Number.isFinite(x) && Number.isFinite(y)) ? [x, y] : null;
+  }).filter(Boolean);
+}
+function field(block, tag) {
+  const m = new RegExp(`<(?:\\w+:)?${tag}>([^<]*)</(?:\\w+:)?${tag}>`).exec(block);
+  return m ? m[1].trim() : null;
+}
+function parseFeatures(xml) {
+  const out = [];
+  const re = /<gml:featureMember[\s\S]*?<\/gml:featureMember>|<wfs:member[\s\S]*?<\/wfs:member>/g;
+  let m;
+  while ((m = re.exec(xml))) {
+    const b = m[0];
+    const om = /<gml:outerBoundaryIs>[\s\S]*?<gml:coordinates[^>]*>([\s\S]*?)<\/gml:coordinates>/.exec(b);
+    if (!om) continue;
+    const ring = parseCoords(om[1]);
+    if (ring.length < 3) continue;
+    out.push({
+      ring, pnu: field(b, 'pnu'), hg: field(b, 'hg'), floors: field(b, 'ground_floor_co'),
+      name: field(b, 'buld_nm'), jibun: field(b, 'jibun'), addr: field(b, 'addr'), use: field(b, 'buld_prpos_code'),
+    });
+  }
+  return out;
+}
+
+const reqWfs = (typeName, params = '') =>
+  httpsGet(`https://api.vworld.kr/req/wfs?service=WFS&version=1.1.0&request=GetFeature&typeName=${typeName}&${params}&key=${VWORLD_KEY}&domain=${VWORLD_DOMAIN}`);
+const nedWfs = (typeName, params = '') =>
+  httpsGet(`https://api.vworld.kr/ned/wfs/BldgisSpceService?service=WFS&version=1.1.0&request=GetFeature&typeName=${typeName}&${params}&key=${VWORLD_KEY}&domain=${VWORLD_DOMAIN}`);
+
+async function findParcel(pnu, center) {
+  if (pnu) {
+    try {
+      const fs = parseFeatures(await reqWfs('lp_pa_cbnd_bubun', `CQL_FILTER=${encodeURIComponent(`pnu='${pnu}'`)}&maxFeatures=1`));
+      const hit = fs.find((f) => f.pnu === pnu) || fs[0];
+      if (hit) return hit;
+    } catch (_e) { /* fallthrough */ }
+  }
+  if (center) {
+    const [cx, cy] = lonLatTo3857(center.lng, center.lat);
+    const d = 20;
+    const fs = parseFeatures(await reqWfs('lp_pa_cbnd_bubun', `bbox=${cx - d},${cy - d},${cx + d},${cy + d}&maxFeatures=30`));
+    if (fs.length) return fs.find((f) => f.pnu === pnu) || fs[0];
+  }
+  return null;
+}
+
+export async function buildScene(q) {
+  q = String(q || '').trim();
+  if (!q) return { status: 'empty', message: '주소 또는 PNU를 입력하세요.' };
+
+  let pnu = null, center = null, addr = q;
+  if (/^\d{19}$/.test(q)) { pnu = q; }
+  else {
+    const g = await geocode(q);
+    if (!g) return { status: 'not_found', message: '주소를 찾지 못했습니다. 도로명 주소로 다시 시도하세요.' };
+    center = { lat: g.lat, lng: g.lng }; pnu = g.pnu;
+  }
+
+  const parcelFeat = await findParcel(pnu, center);
+  if (!parcelFeat) return { status: 'no_parcel', message: '해당 위치의 필지 경계를 찾지 못했습니다.' };
+
+  const xs = parcelFeat.ring.map((p) => p[0]);
+  const ys = parcelFeat.ring.map((p) => p[1]);
+  const pad = 70;
+  const bb = `${Math.min(...xs) - pad},${Math.min(...ys) - pad},${Math.max(...xs) + pad},${Math.max(...ys) + pad}`;
+
+  let rawBuildings = [];
+  try { rawBuildings = parseFeatures(await nedWfs('dt_d010', `bbox=${bb}&maxFeatures=800`)); } catch (_e) { /* skip */ }
+
+  const toRing = (r) => r.map(([x, y]) => m3857ToLonLat(x, y));
+  const pnuOut = pnu || parcelFeat.pnu || null;
+  const buildings = rawBuildings
+    .filter((b) => !pnuOut || b.pnu !== pnuOut)
+    .map((b) => {
+      const h = Number(b.hg) || 0, fl = Number(b.floors) || 0;
+      const heightM = h > 0 ? h : (fl > 0 ? +(fl * 3.3).toFixed(1) : null);
+      return { ring: toRing(b.ring), heightM, floors: fl, name: b.name || '', pnu: b.pnu || null, heightEstimated: !(h > 0) };
+    })
+    .filter((b) => b.heightM && b.ring.length >= 3);
+
+  return {
+    status: 'ready',
+    pnu: pnuOut,
+    address: parcelFeat.addr || parcelFeat.jibun || addr,
+    parcel: toRing(parcelFeat.ring),
+    buildings,
+  };
+}
