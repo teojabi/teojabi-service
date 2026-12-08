@@ -629,12 +629,29 @@ createServer(async (request, response) => {
       const scene=await buildMassingScene(q,center);
       if(scene.status==='ready'&&scene.pnu){
         try{
-          const ctx=buildParcelContext(scene.pnu, await localRead('parcel-context',scene.pnu));
+          const pnu=scene.pnu;
+          const ctx=buildParcelContext(pnu, await localRead('parcel-context',pnu));
+          let land=null, blds=[];
+          try{
+            const rawDocs=await localRead('parcel-documents',pnu);
+            const listing={id:pnu,sourceId:pnu,pnu,address:rawDocs.address};
+            const landRes=normalizeLandRecord({...listing,areaM2:null}, rawDocs.land);
+            if(landRes&&landRes.status==='ready') land={category:landRes.landCategory||null,areaM2:landRes.areaM2,dataDate:landRes.dataDate||null};
+            const bRes=buildBuildingRecords(listing, rawDocs.registers);
+            const items=(bRes&&bRes.recap&&Array.isArray(bRes.recap.items))?bRes.recap.items:[];
+            blds=items.slice(0,3).map(b=>({name:b.name||null,use:b.use||null,above:b.aboveFloors,below:b.belowFloors,floorArea:b.floorAreaM2,landArea:b.landAreaM2,approval:b.approvalDate||null}));
+          }catch(_e2){}
+          const base=(ctx&&ctx.baseline)||{};
+          const dp=(ctx&&ctx.districtParcel)||null;
+          const zones=(ctx&&Array.isArray(ctx.zones))?ctx.zones.map(z=>({title:z.title||z.id||'',value:z.value||''})):[];
+          const districts=(dp&&Array.isArray(dp.zones))?dp.zones.slice(0,6).map(z=>({name:z.dgmName||z.zoneName||'',standard:z.farStandard,allowed:z.farAllowed,upper:z.farUpper,bcr:z.bcr,heightM:z.heightM})):[];
+          const legalFar=(dp&&dp.legal&&dp.legal.far!=null)?dp.legal.far:null;
           scene.analysis={
-            zone:(ctx.baseline&&ctx.baseline.zone)||null,
-            far:(ctx.baseline&&ctx.baseline.far)!=null?ctx.baseline.far:null,
-            bcr:(ctx.baseline&&ctx.baseline.bcr)!=null?ctx.baseline.bcr:null,
-            roadWidth:(ctx.road&&ctx.road.widthM)!=null?ctx.road.widthM:null,
+            zone:base.zone||null, originalZone:base.originalZone||null,
+            far:(base.far!=null?base.far:legalFar),
+            bcr:(base.bcr!=null?base.bcr:null),
+            roadWidth:(ctx&&ctx.road&&ctx.road.widthM!=null)?ctx.road.widthM:null,
+            land, buildings:blds, districts, zones,
           };
         }catch(_e){}
       }
