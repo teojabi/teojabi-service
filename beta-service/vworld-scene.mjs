@@ -1,11 +1,12 @@
 // vworld-scene.mjs — 3D 매스용 VWorld 프록시 (beta-service 측).
-//   필지(연속지적도) + 주변 건물(건물통합정보)을 서버측에서 조회해 JSON으로 반환.
+//   필지(연속지적도) + 법정동 경계 + 주변 건물(건물통합정보) + 도로중심선을 서버측에서 조회.
 //   VWorld 키는 teojabi.com 도메인 등록된 개발키. 운영 전 VWORLD_KEY 환경변수로 교체/회전 권장.
 import https from 'node:https';
 
 const VWORLD_KEY = process.env.VWORLD_KEY || '5DC81489-6568-473C-BB3D-3D2C651F18DD';
 const VWORLD_DOMAIN = process.env.VWORLD_DOMAIN || 'teojabi.com';
 const WEBMERC = 20037508.342789244;
+const FETCH_RADIUS_M = 300; // 동 단위 근사: 필지 중심 ±300m
 
 const lonLatTo3857 = (lon, lat) => [lon * WEBMERC / 180, Math.log(Math.tan((90 + lat) * Math.PI / 360)) * WEBMERC / Math.PI];
 const m3857ToLonLat = (x, y) => [x / WEBMERC * 180, Math.atan(Math.sinh(y / WEBMERC * Math.PI)) * 180 / Math.PI];
@@ -73,6 +74,33 @@ function parseFeatures(xml) {
   }
   return out;
 }
+function parseDong(xml) {
+  const out = [];
+  const fre = /<gml:featureMember[\s\S]*?<\/gml:featureMember>/g;
+  let m;
+  while ((m = fre.exec(xml))) {
+    const b = m[0];
+    const rings = [];
+    const ore = /<gml:outerBoundaryIs>[\s\S]*?<gml:coordinates[^>]*>([\s\S]*?)<\/gml:coordinates>/g;
+    let om;
+    while ((om = ore.exec(b))) { const pts = parseCoords(om[1]); if (pts.length >= 3) rings.push(pts); }
+    if (rings.length) out.push({ rings, name: field(b, 'emd_kor_nm') || field(b, 'full_nm') || '' });
+  }
+  return out;
+}
+function parseLines(xml) {
+  const out = [];
+  const fre = /<gml:featureMember[\s\S]*?<\/gml:featureMember>/g;
+  let m;
+  while ((m = fre.exec(xml))) {
+    const b = m[0];
+    const widthM = Number(field(b, 'rvwd')) || null;
+    const lre = /<gml:LineString>[\s\S]*?<gml:coordinates[^>]*>([\s\S]*?)<\/gml:coordinates>/g;
+    let lm;
+    while ((lm = lre.exec(b))) { const pts = parseCoords(lm[1]); if (pts.length >= 2) out.push({ line: pts, widthM }); }
+  }
+  return out;
+}
 
 const reqWfs = (typeName, params = '') =>
   httpsGet(`https://api.vworld.kr/req/wfs?service=WFS&version=1.1.0&request=GetFeature&typeName=${typeName}&${params}&key=${VWORLD_KEY}&domain=${VWORLD_DOMAIN}`);
@@ -111,15 +139,30 @@ export async function buildScene(q) {
   const parcelFeat = await findParcel(pnu, center);
   if (!parcelFeat) return { status: 'no_parcel', message: '해당 위치의 필지 경계를 찾지 못했습니다.' };
 
+  // 필지 bbox(3857) → 동 단위 fetch 박스
   const xs = parcelFeat.ring.map((p) => p[0]);
   const ys = parcelFeat.ring.map((p) => p[1]);
-  const pad = 70;
-  const bb = `${Math.min(...xs) - pad},${Math.min(...ys) - pad},${Math.max(...xs) + pad},${Math.max(...ys) + pad}`;
-
-  let rawBuildings = [];
-  try { rawBuildings = parseFeatures(await nedWfs('dt_d010', `bbox=${bb}&maxFeatures=800`)); } catch (_e) { /* skip */ }
-
+  const pcx = (Math.min(...xs) + Math.max(...xs)) / 2;
+  const pcy = (Math.min(...ys) + Math.max(...ys)) / 2;
+  const R = FETCH_RADIUS_M;
+  const bb = `${pcx - R},${pcy - R},${pcx + R},${pcy + R}`;
   const toRing = (r) => r.map(([x, y]) => m3857ToLonLat(x, y));
+
+  // 법정동 경계
+  let dongRings = [], dongName = '';
+  try {
+    const feats = parseDong(await reqWfs('lt_c_ademd', `bbox=${pcx - 3},${pcy - 3},${pcx + 3},${pcy + 3}&maxFeatures=1`));
+    if (feats.length) { dongRings = feats[0].rings.map(toRing); dongName = feats[0].name || ''; }
+  } catch (_e) { /* skip */ }
+
+  // 주변 건물
+  let rawBuildings = [];
+  try { rawBuildings = parseFeatures(await nedWfs('dt_d010', `bbox=${bb}&maxFeatures=1000`)); } catch (_e) { /* skip */ }
+
+  // 도로중심선
+  let rawRoads = [];
+  try { rawRoads = parseLines(await reqWfs('lt_l_n3a0020000', `bbox=${bb}&maxFeatures=500`)); } catch (_e) { /* skip */ }
+
   const pnuOut = pnu || parcelFeat.pnu || null;
   const buildings = rawBuildings
     .filter((b) => !pnuOut || b.pnu !== pnuOut)
@@ -130,11 +173,17 @@ export async function buildScene(q) {
     })
     .filter((b) => b.heightM && b.ring.length >= 3);
 
+  const roads = rawRoads
+    .map((r) => ({ line: toRing(r.line), widthM: r.widthM && r.widthM > 1 && r.widthM < 80 ? r.widthM : null }))
+    .filter((r) => r.line.length >= 2);
+
   return {
     status: 'ready',
     pnu: pnuOut,
     address: parcelFeat.addr || parcelFeat.jibun || addr,
     parcel: toRing(parcelFeat.ring),
+    dong: { name: dongName, rings: dongRings },
     buildings,
+    roads,
   };
 }
