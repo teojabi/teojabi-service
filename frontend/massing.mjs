@@ -1,5 +1,5 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js';
-import { apiFetch } from './api-client.mjs';
+import { apiFetch, apiUrl } from './api-client.mjs';
 
 const $ = (s) => document.querySelector(s);
 const fmt = (n, d = 1) => Number(n).toLocaleString('ko-KR', { maximumFractionDigits: d });
@@ -39,12 +39,13 @@ const fill = new THREE.DirectionalLight(0xffffff, 0.3); fill.position.set(-90, 7
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000), new THREE.MeshBasicMaterial({ color: 0xe6ebf3 }));
 ground.rotation.x = -Math.PI / 2; ground.position.y = -0.6; scene.add(ground);
 
+const basemapGroup = new THREE.Group();
 const dongGroup = new THREE.Group();
 const roadsGroup = new THREE.Group();
 const parcelGroup = new THREE.Group();
 const buildingsGroup = new THREE.Group();
 const massGroup = new THREE.Group();
-scene.add(dongGroup, roadsGroup, parcelGroup, buildingsGroup, massGroup);
+scene.add(basemapGroup, dongGroup, roadsGroup, parcelGroup, buildingsGroup, massGroup);
 
 const matParcel = new THREE.MeshStandardMaterial({ color: 0xbfd3ef, roughness: 1, transparent: true, opacity: 0.5 });
 const matBuilding = new THREE.MeshStandardMaterial({ color: 0x9aa7b8, roughness: 0.95, flatShading: true });
@@ -250,8 +251,39 @@ function applyScene(s) {
   state.roads = (s.roads || []).filter((r) => r.line && r.line.length >= 2).map((r) => ({ line: local(r.line), widthM: r.widthM }));
   state.dongRings = ((s.dong && s.dong.rings) || []).map((ring) => local(ring));
   state.dongName = (s.dong && s.dong.name) || '';
+  let rect = null;
+  if (s.bbox) {
+    const sw = proj([s.bbox.minLon, s.bbox.minLat]);
+    const ne = proj([s.bbox.maxLon, s.bbox.maxLat]);
+    rect = { minx: sw[0] - ox, maxx: ne[0] - ox, minz: sw[1] - oz, maxz: ne[1] - oz };
+  }
   rebuild();
+  loadBasemap(s.bbox, rect);
   fitView();
+}
+
+let basemapSeq = 0;
+function loadBasemap(bbox, rect) {
+  clearGroup(basemapGroup);
+  if (!bbox || !rect) return;
+  const seq = ++basemapSeq;
+  const q = `${bbox.minLon},${bbox.minLat},${bbox.maxLon},${bbox.maxLat}`;
+  const path = '/api/basemap?bbox=' + encodeURIComponent(q);
+  const url = IS_LOCAL ? path : apiUrl(path);
+  const loader = new THREE.TextureLoader();
+  loader.setCrossOrigin('anonymous');
+  loader.load(url, (tex) => {
+    if (seq !== basemapSeq) return;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.minFilter = THREE.LinearFilter;
+    const { minx, maxx, minz, maxz } = rect;
+    const y = -0.35;
+    const NW = [minx, y, -maxz], NE = [maxx, y, -maxz], SW = [minx, y, -minz], SE = [maxx, y, -minz];
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([...NW, ...SW, ...SE, ...NW, ...SE, ...NE], 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 1, 0, 1, 1], 2));
+    basemapGroup.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex })));
+  }, undefined, () => {});
 }
 
 function setStatus(text, err = false) { const el = $('#status'); el.textContent = text; el.classList.toggle('err', !!err); }

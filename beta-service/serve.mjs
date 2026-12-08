@@ -19,7 +19,7 @@ import { selectedCatalog, validListingId } from './selected-catalog.mjs';
 import { DISTRICTS } from './policy.mjs';
 import { serviceConfig, allowedOrigin, allowedReferer, authorizeCuration, authorizeUser } from './server-access.mjs';
 import { checkPremiumAccess } from './premium-guard.mjs';
-import { buildScene as buildMassingScene } from './vworld-scene.mjs';
+import { buildScene as buildMassingScene, getBasemap } from './vworld-scene.mjs';
 const service=serviceConfig();
 // Origin·Referer 없는 비브라우저 요청 차단. 긴급 시 TEOJABI_API_GUARD=off 로 해제한다.
 const apiGuardOn=process.env.TEOJABI_API_GUARD!=='off';
@@ -626,6 +626,17 @@ createServer(async (request, response) => {
       const scene=await buildMassingScene(q);
       send(response,request,scene,scene.status==='ready'?200:scene.status==='empty'?400:404);
     } catch { send(response,request,{status:'error'},503); }
+    return;
+  }
+  if (path==='/api/basemap') {
+    const bbox=new URL(request.url,'http://localhost').searchParams.get('bbox')||'';
+    const m=bbox.split(',').map(Number);
+    if(m.length!==4||m.some(n=>!Number.isFinite(n))){send(response,request,{status:'error'},400);return;}
+    try {
+      const img=await getBasemap(m[0],m[1],m[2],m[3],1024,1024);
+      response.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public, max-age=3600','X-Content-Type-Options':'nosniff'});
+      response.end(request.method==='HEAD'?undefined:img);
+    } catch { response.writeHead(502,{'Content-Type':'text/plain; charset=utf-8'}); response.end('basemap error'); }
     return;
   }
   if (path==='/api/site-parcels') {

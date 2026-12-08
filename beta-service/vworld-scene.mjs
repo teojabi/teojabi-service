@@ -32,6 +32,33 @@ function httpsGet(url, redirects = 0) {
 async function httpsJson(url) {
   try { return JSON.parse(await httpsGet(url)); } catch { return null; }
 }
+function httpsGetBuffer(url, redirects = 0) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(url, { headers: { 'User-Agent': 'teojabi-massing/1.0' } }, (res) => {
+      const code = res.statusCode || 0;
+      if (code >= 300 && code < 400 && res.headers.location && redirects < 3) {
+        res.resume();
+        resolve(httpsGetBuffer(new URL(res.headers.location, url).toString(), redirects + 1));
+        return;
+      }
+      if (code !== 200) { res.resume(); reject(new Error('vworld image ' + code)); return; }
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => resolve(Buffer.concat(chunks)));
+    });
+    req.on('error', reject);
+    req.setTimeout(30000, () => req.destroy(new Error('vworld image timeout')));
+  });
+}
+// WMS 1장 지도 이미지(PNG). bbox는 lon/lat.
+export async function getBasemap(minLon, minLat, maxLon, maxLat, w = 1024, h = 1024) {
+  const bbox = `${minLat},${minLon},${maxLat},${maxLon}`; // WMS 1.3.0 / EPSG:4326 은 lat,lon 순서
+  const u = `https://api.vworld.kr/req/wms?service=WMS&request=GetMap&version=1.3.0`
+    + `&layers=lt_c_landinfobasemap&styles=&crs=EPSG:4326&bbox=${bbox}`
+    + `&width=${w}&height=${h}&format=image/png&transparent=false`
+    + `&key=${VWORLD_KEY}&domain=${VWORLD_DOMAIN}`;
+  return await httpsGetBuffer(u);
+}
 
 async function geocode(address) {
   for (const type of ['PARCEL', 'ROAD']) {
@@ -147,6 +174,8 @@ export async function buildScene(q) {
   const R = FETCH_RADIUS_M;
   const bb = `${pcx - R},${pcy - R},${pcx + R},${pcy + R}`;
   const toRing = (r) => r.map(([x, y]) => m3857ToLonLat(x, y));
+  const swLL = m3857ToLonLat(pcx - R, pcy - R), neLL = m3857ToLonLat(pcx + R, pcy + R);
+  const bboxOut = { minLon: swLL[0], minLat: swLL[1], maxLon: neLL[0], maxLat: neLL[1] };
 
   // 법정동 경계
   let dongRings = [], dongName = '';
@@ -185,5 +214,6 @@ export async function buildScene(q) {
     dong: { name: dongName, rings: dongRings },
     buildings,
     roads,
+    bbox: bboxOut,
   };
 }
