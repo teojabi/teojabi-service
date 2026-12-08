@@ -67,13 +67,10 @@
     function applyShader(t){
       try{
         t.customShader = new Cesium.CustomShader({
-          lightingModel: Cesium.LightingModel.PBR,
+          lightingModel: Cesium.LightingModel.UNLIT,
           fragmentShaderText: [
             'void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material){',
             '  material.diffuse = vec3(0.94, 0.93, 0.89);',
-            '  material.roughness = 0.9;',
-            '  material.metallic = 0.0;',
-            '  material.specular = vec3(0.0);',
             '  material.alpha = 1.0;',
             '}'
           ].join('\n')
