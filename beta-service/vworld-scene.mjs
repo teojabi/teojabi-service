@@ -6,7 +6,7 @@ import https from 'node:https';
 const VWORLD_KEY = process.env.VWORLD_KEY || '5DC81489-6568-473C-BB3D-3D2C651F18DD';
 const VWORLD_DOMAIN = process.env.VWORLD_DOMAIN || 'teojabi.com';
 const WEBMERC = 20037508.342789244;
-const FETCH_RADIUS_M = 300; // 동 단위 근사: 필지 중심 ±300m
+const FETCH_RADIUS_M = 200; // 동 단위 근사: 필지 중심 ±200m
 
 const lonLatTo3857 = (lon, lat) => [lon * WEBMERC / 180, Math.log(Math.tan((90 + lat) * Math.PI / 360)) * WEBMERC / Math.PI];
 const m3857ToLonLat = (x, y) => [x / WEBMERC * 180, Math.atan(Math.sinh(y / WEBMERC * Math.PI)) * 180 / Math.PI];

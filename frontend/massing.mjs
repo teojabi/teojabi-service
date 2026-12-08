@@ -27,8 +27,8 @@ const DEMO_DONG = [[[-42, -32], [42, -32], [44, 30], [-42, 30]]];
 const container = $('#scene');
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xeef2f8);
-const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 20000);
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const camera = new THREE.PerspectiveCamera(45, 1, 1, 30000);
+const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 container.appendChild(renderer.domElement);
 
@@ -37,8 +37,7 @@ const sun = new THREE.DirectionalLight(0xffffff, 1.05); sun.position.set(80, 160
 const fill = new THREE.DirectionalLight(0xffffff, 0.3); fill.position.set(-90, 70, -60); scene.add(fill);
 
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000), new THREE.MeshBasicMaterial({ color: 0xe6ebf3 }));
-ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; scene.add(ground);
-const grid = new THREE.GridHelper(1200, 120, 0xcfd8e6, 0xdde4ee); grid.position.y = -0.01; scene.add(grid);
+ground.rotation.x = -Math.PI / 2; ground.position.y = -0.6; scene.add(ground);
 
 const dongGroup = new THREE.Group();
 const roadsGroup = new THREE.Group();
@@ -128,7 +127,7 @@ function buildDong() {
   clearGroup(dongGroup);
   for (const ring of state.dongRings) {
     if (!ring || ring.length < 3) continue;
-    dongGroup.add(ringLine(ring, 0x7c3aed, 0.09, 0.55));
+    dongGroup.add(ringLine(ring, 0x7c3aed, 0.3, 0.55));
   }
 }
 
@@ -136,10 +135,12 @@ function buildRoads() {
   clearGroup(roadsGroup);
   if (!state.roads.length) return;
   const pos = [];
-  const y = 0.06;
+  let ri = 0;
   for (const r of state.roads) {
     const line = r.line;
+    ri += 1;
     if (!line || line.length < 2) continue;
+    const y = 0.2 + (ri % 20) * 0.004; // 도로마다 미세 높이차 → 겹침 z-fighting 완화
     const half = clamp((r.widthM || 7) / 2, 2.5, 30);
     for (let i = 0; i < line.length - 1; i++) {
       const [x1, z1] = line[i], [x2, z2] = line[i + 1];
@@ -153,14 +154,14 @@ function buildRoads() {
   if (!pos.length) return;
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  roadsGroup.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x5b6472, transparent: true, opacity: 0.85, side: THREE.DoubleSide })));
+  roadsGroup.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x5b6472, transparent: true, opacity: 0.9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
 }
 
 function buildParcel() {
   clearGroup(parcelGroup);
   if (!state.parcel) return;
   parcelGroup.add(extrude(state.parcel, 0.15, matParcel));
-  parcelGroup.add(ringLine(state.parcel, 0x1e3a8a, 0.25));
+  parcelGroup.add(ringLine(state.parcel, 0x1e3a8a, 0.4));
 }
 
 function buildBuildings() {
@@ -311,7 +312,7 @@ window.addEventListener('resize', resize);
 function tick() { requestAnimationFrame(tick); applyCamera(); renderer.render(scene, camera); }
 
 resize();
-loadDemo();
+setStatus('주소를 검색하면 그 주변 건물·도로가 동 단위로 표시됩니다.');
 const initialQ = new URLSearchParams(location.search).get('q');
 if (initialQ) { $('#q').value = initialQ; loadScene(initialQ); }
 tick();
