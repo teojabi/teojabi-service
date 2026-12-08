@@ -24,7 +24,7 @@
     .ph{color:var(--muted);font-size:13px;line-height:1.6}
     .sec{margin-top:16px}
     .sec h3{font-size:12px;color:var(--primary);letter-spacing:.02em;margin:0 0 6px;padding-bottom:5px;border-bottom:1px solid var(--line)}
-    .kv{display:flex;justify-content:space-between;gap:10px;padding:6px 0;font-size:13px}
+    .kv{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;font-size:13px}
     .kv span{color:var(--muted);flex-shrink:0}
     .kv b{text-align:right;word-break:break-all}
     .card{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:6px;font-size:12px;line-height:1.55}
@@ -34,7 +34,6 @@
     #mf{width:100%;accent-color:var(--accent);margin:6px 0}
     .note{margin-top:14px;font-size:11px;color:var(--muted);line-height:1.6}
     .err{color:#b91c1c;font-size:13px}
-    .big{font-size:20px;font-weight:800;color:var(--accent)}
     @media(max-width:760px){#app{flex-direction:column}#panel{width:auto;height:50%;border-left:0;border-top:1px solid var(--line)}#mapwrap{flex:1}}
   </style>
   <script type="text/javascript" src="https://map.vworld.kr/js/webglMapInit.js.do?version=3.0&apiKey=5DC81489-6568-473C-BB3D-3D2C651F18DD&domain=https%3A%2F%2Fteojabi.com"></script>
@@ -58,9 +57,11 @@
   (function(){
     var IS_LOCAL = ['localhost','127.0.0.1'].indexOf(location.hostname) >= 0;
     var API = IS_LOCAL ? '' : 'https://api.teojabi.com/beta';
+    var FLOOR_H = 3.3;
     var viewer = null, READY = false;
-    var baseEntities = [], massEntities = [], focusEntity = null;
-    var cur = { ring:null, foot:null, bcr:60, far:250, maxFloors:1, floors:1, area:0 };
+    var baseEntities = [], massEntities = [];
+    var pendingPick = null;
+    var cur = { ring:null, foot:null, bcr:60, far:250, maxFloors:1, floors:1, area:0, hidden:null };
 
     function showBody(html){ var b=document.getElementById('panel-body'); if(b) b.innerHTML=html; }
     function esc(v){ return String(v==null?'':v).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
@@ -84,6 +85,8 @@
           if(!cart||!Cesium.defined(cart)) return;
           var c=Cesium.Cartographic.fromCartesian(cart); if(!c) return;
           var lat=Cesium.Math.toDegrees(c.latitude), lng=Cesium.Math.toDegrees(c.longitude);
+          var picked=null; try{ picked=viewer.scene.pick(movement.position); }catch(e){}
+          pendingPick = (picked && typeof Cesium.Cesium3DTileFeature!=='undefined' && picked instanceof Cesium.Cesium3DTileFeature) ? picked : null;
           loadScene(API + '/api/scene?lat=' + lat + '&lng=' + lng);
         }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
       } catch(e){}
@@ -92,9 +95,9 @@
     function loadScene(url){
       showBody('<p class="ph">불러오는 중…</p>');
       fetch(url,{credentials:'include'}).then(function(r){ return r.json(); }).then(function(s){
-        if(!s||s.status!=='ready'){ showBody('<p class="err">'+esc(s&&s.message?s.message:'데이터를 찾지 못했습니다.')+'</p>'); return; }
+        if(!s||s.status!=='ready'){ showBody('<p class="err">'+esc(s&&s.message?s.message:'데이터를 찾지 못했습니다.')+'</p>'); pendingPick=null; return; }
         onScene(s);
-      }).catch(function(err){ showBody('<p class="err">불러오기 실패: '+esc(err&&err.message?err.message:err)+'</p>'); });
+      }).catch(function(err){ showBody('<p class="err">불러오기 실패: '+esc(err&&err.message?err.message:err)+'</p>'); pendingPick=null; });
     }
 
     // ---- geometry helpers ----
@@ -102,17 +105,15 @@
     function centroid(ring){ var x=0,y=0; for(var i=0;i<ring.length;i++){ x+=ring[i][0]; y+=ring[i][1]; } return [x/ring.length, y/ring.length]; }
     function scaleRing(ring,f){ var c=centroid(ring); return ring.map(function(p){ return [c[0]+(p[0]-c[0])*f, c[1]+(p[1]-c[1])*f]; }); }
     function areaM2(ring){ if(!ring||ring.length<3) return 0; var c=centroid(ring), mLat=110540, mLng=111320*Math.cos(c[1]*Math.PI/180); var pts=ring.map(function(p){ return [(p[0]-c[0])*mLng,(p[1]-c[1])*mLat]; }); var a=0; for(var i=0;i<pts.length;i++){ var x1=pts[i][0],y1=pts[i][1],x2=pts[(i+1)%pts.length][0],y2=pts[(i+1)%pts.length][1]; a+=x1*y2-x2*y1; } return Math.round(Math.abs(a)/2); }
-    function spanMeters(ring){ if(!ring||ring.length<3) return 20; var c=centroid(ring), mLat=110540, mLng=111320*Math.cos(c[1]*Math.PI/180); var minx=1e9,maxx=-1e9,minz=1e9,maxz=-1e9; for(var i=0;i<ring.length;i++){ var x=(ring[i][0]-c[0])*mLng, z=(ring[i][1]-c[1])*mLat; if(x<minx)minx=x; if(x>maxx)maxx=x; if(z<minz)minz=z; if(z>maxz)maxz=z; } return Math.max(maxx-minx, maxz-minz, 20); }
-
     function heightRing(ring,h){ var a=[]; for(var i=0;i<ring.length;i++){ a.push(ring[i][0], ring[i][1], h); } a.push(ring[0][0], ring[0][1], h); return Cesium.Cartesian3.fromDegreesArrayHeights(a); }
-
+    function groundH(lon,lat){ try{ var g=viewer.scene.globe; var h=g.getHeight(Cesium.Cartographic.fromDegrees(lon,lat)); if(h!=null && isFinite(h)) return h; }catch(e){} return 0; }
     function clear(list){ for(var i=0;i<list.length;i++){ try{ viewer.entities.remove(list[i]); }catch(e){} } return []; }
 
     function onScene(s){
       baseEntities = clear(baseEntities);
       massEntities = clear(massEntities);
       cur.ring = s.parcel;
-      if(!cur.ring || cur.ring.length<3) return;
+      if(!cur.ring || cur.ring.length<3) { pendingPick=null; return; }
       var a = s.analysis || {};
       cur.bcr = Math.max(10, Math.min(90, (a.bcr!=null?a.bcr:60)));
       cur.far = Math.max(50, Math.min(1500, (a.far!=null?a.far:250)));
@@ -120,9 +121,14 @@
       cur.area = areaM2(cur.ring);
       var maxFl = Math.max(1, Math.floor(cur.far/Math.max(cur.bcr,1)));
       var hlim = null; (a.districts||[]).forEach(function(d){ if(d.heightM!=null){ hlim = (hlim==null?d.heightM:Math.min(hlim,d.heightM)); } });
-      if(hlim) maxFl = Math.min(maxFl, Math.max(1, Math.floor(hlim/3.3)));
-      cur.maxFloors = Math.max(1, Math.min(40, maxFl));
+      if(hlim) maxFl = Math.min(maxFl, Math.max(1, Math.floor(hlim/FLOOR_H)));
+      cur.maxFloors = Math.max(1, Math.min(60, maxFl));
       cur.floors = cur.maxFloors;
+
+      // 기존 클릭 건물 복원 후, 이번 클릭 건물 숨기기
+      if(cur.hidden){ try{ cur.hidden.show=true; }catch(e){} cur.hidden=null; }
+      if(pendingPick){ try{ pendingPick.show=false; cur.hidden=pendingPick; }catch(e){} }
+      pendingPick=null;
 
       // 필지 오버레이
       var closed = flat(cur.ring).concat([cur.ring[0][0], cur.ring[0][1]]);
@@ -131,60 +137,36 @@
 
       renderPanel(s);
       drawMass();
-      flyTo(s);
     }
 
     function drawMass(){
       massEntities = clear(massEntities);
       if(!cur.foot) return;
-      var h = cur.floors * 3.3;
+      var cc = centroid(cur.foot);
+      var baseH = groundH(cc[0], cc[1]);
+      var h = cur.floors * FLOOR_H;
+      var top = baseH + h;
       var fflat = flat(cur.foot);
-      var vol = viewer.entities.add({ polygon:{ hierarchy: Cesium.Cartesian3.fromDegreesArray(fflat), height:0, extrudedHeight:h, material: Cesium.Color.fromCssColorString('#2f6bff').withAlpha(0.72) } });
-      massEntities.push(vol); focusEntity = vol;
-      // 층선
+      massEntities.push(viewer.entities.add({ polygon:{ hierarchy: Cesium.Cartesian3.fromDegreesArray(fflat), height: baseH, extrudedHeight: top, material: Cesium.Color.fromCssColorString('#2f6bff').withAlpha(0.72) } }));
       var step = cur.floors>24?2:1;
       for(var f=step; f<=cur.floors; f+=step){
-        massEntities.push(viewer.entities.add({ polyline:{ positions: heightRing(cur.foot, f*3.3), width:1.4, material: Cesium.Color.fromCssColorString('#dbeafe').withAlpha(0.85) } }));
+        massEntities.push(viewer.entities.add({ polyline:{ positions: heightRing(cur.foot, baseH + f*FLOOR_H), width:1.4, material: Cesium.Color.fromCssColorString('#dbeafe').withAlpha(0.85) } }));
       }
-      // 상단 외곽
-      massEntities.push(viewer.entities.add({ polyline:{ positions: heightRing(cur.foot, h), width:2.4, material: Cesium.Color.fromCssColorString('#1e3a8a') } }));
-      // 수직 모서리
+      massEntities.push(viewer.entities.add({ polyline:{ positions: heightRing(cur.foot, top), width:2.4, material: Cesium.Color.fromCssColorString('#1e3a8a') } }));
       if(cur.foot.length<=40){
-        for(var i=0;i<cur.foot.length;i++){ var p=cur.foot[i]; massEntities.push(viewer.entities.add({ polyline:{ positions: Cesium.Cartesian3.fromDegreesArrayHeights([p[0],p[1],0, p[0],p[1],h]), width:1.1, material: Cesium.Color.fromCssColorString('#1e40af').withAlpha(0.65) } })); }
+        for(var i=0;i<cur.foot.length;i++){ var p=cur.foot[i]; massEntities.push(viewer.entities.add({ polyline:{ positions: Cesium.Cartesian3.fromDegreesArrayHeights([p[0],p[1],baseH, p[0],p[1],top]), width:1.1, material: Cesium.Color.fromCssColorString('#1e40af').withAlpha(0.65) } })); }
       }
       updateMassText();
     }
 
     function setMassText(){
       var el=document.getElementById('masstext'); if(!el) return;
-      var h = Math.round(cur.floors*3.3);
+      var h = Math.round(cur.floors*FLOOR_H);
       var fa = areaM2(cur.foot);
       var tot = Math.round(fa*cur.floors);
-      el.innerHTML = '새 건물: <b>'+cur.floors+'층</b> · 높이 '+h+'m · 연면적 약 '+tot.toLocaleString()+'㎡';
+      el.innerHTML = '새 건물: <b>'+cur.floors+'층</b> · 높이 '+h+'m (층당 '+FLOOR_H+'m) · 연면적 약 '+tot.toLocaleString()+'㎡';
     }
-    function updateMassText(){
-      var v=document.getElementById('mf-v'); if(v) v.textContent = cur.floors+'층';
-      setMassText();
-    }
-
-    function flyTo(s){
-      try {
-        if(focusEntity){
-          var c = centroid(cur.ring);
-          var midH = (cur.floors*3.3)/2;
-          var C = Cesium.Cartesian3.fromDegrees(c[0], c[1], midH);
-          var P = viewer.camera.positionWC;
-          var curDist = Cesium.Cartesian3.distance(P, C);
-          var minDist = Math.max(70, (cur.floors*3.3)*2 + spanMeters(cur.ring)*1.1);
-          var target = Math.min(curDist, Math.max(minDist, curDist*0.85)); // 줌아웃 방지 + 약하게 줌인
-          var ratio = target / Math.max(curDist, 1);
-          var newPos = Cesium.Cartesian3.lerp(C, P, ratio, new Cesium.Cartesian3());
-          viewer.camera.flyTo({ destination: newPos, orientation:{ heading: viewer.camera.heading, pitch: viewer.camera.pitch, roll: 0 }, duration: 1.1 });
-          return;
-        }
-      } catch(e){}
-      try { var c2=centroid(s.parcel); viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(c2[0],c2[1], (cur.floors*3.3)*5+320), orientation:{heading:viewer.camera.heading,pitch:viewer.camera.pitch,roll:0}, duration:1.1 }); } catch(e){}
-    }
+    function updateMassText(){ var v=document.getElementById('mf-v'); if(v) v.textContent = cur.floors+'층'; setMassText(); }
 
     function kv(k,v){ return '<div class="kv"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>'; }
 
@@ -204,6 +186,7 @@
       html += '<div class="kv"><span>층수</span><b id="mf-v">'+cur.floors+'층</b></div>';
       html += '<input id="mf" type="range" min="1" max="'+cur.maxFloors+'" value="'+cur.floors+'">';
       html += '<div class="kv"><span>최고 층수(기본법규)</span><b>'+cur.maxFloors+'층</b></div>';
+      html += '<div class="kv"><span>기존 건물</span><b><label><input type="checkbox" id="hidebld" checked> 숨기기</label></b></div>';
       html += '<div class="mass" id="masstext"></div>';
       html += '</div>';
 
@@ -244,10 +227,12 @@
 
       var mf=document.getElementById('mf');
       if(mf){ mf.addEventListener('input', function(){ cur.floors = Number(mf.value); drawMass(); var v=document.getElementById('mf-v'); if(v)v.textContent=cur.floors+'층'; }); }
+      var hb=document.getElementById('hidebld');
+      if(hb){ hb.addEventListener('change', function(){ if(cur.hidden){ try{ cur.hidden.show = !hb.checked; }catch(e){} } }); }
       setMassText();
     }
 
-    document.getElementById('qb').addEventListener('click', function(){ var v=document.getElementById('q').value.trim(); if(v) loadScene(API+'/api/scene?q='+encodeURIComponent(v)); });
+    document.getElementById('qb').addEventListener('click', function(){ var v=document.getElementById('q').value.trim(); if(v){ pendingPick=null; loadScene(API+'/api/scene?q='+encodeURIComponent(v)); } });
     document.getElementById('q').addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); document.getElementById('qb').click(); } });
   })();
   </script>
