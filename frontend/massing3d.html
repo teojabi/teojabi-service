@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex,nofollow,noarchive">
   <title>3D 신축 검토 | 터잡이</title>
   <style>
-    :root{--primary:#2563eb;--line:#e3e8ef;--muted:#64748b;--text:#0f172a}
+    :root{--primary:#2563eb;--line:#e3e8ef;--muted:#64748b;--text:#0f172a;--accent:#2f6bff}
     *{box-sizing:border-box}
     html,body{margin:0;height:100%}
     body{font-family:"Malgun Gothic","Pretendard",system-ui,sans-serif;color:var(--text)}
@@ -28,12 +28,14 @@
     .kv span{color:var(--muted);flex-shrink:0}
     .kv b{text-align:right;word-break:break-all}
     .card{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:6px;font-size:12px;line-height:1.55}
-    .card b{font-size:12.5px}
     .card small{color:var(--muted)}
-    .mass{margin-top:16px;padding:12px;border-radius:10px;background:#eef4ff;color:#1e40af;font-size:13px;line-height:1.6}
+    .mass{margin-top:12px;padding:12px;border-radius:10px;background:#eef4ff;color:#1e40af;font-size:13px;line-height:1.6}
+    .mass b{font-size:15px}
+    #mf{width:100%;accent-color:var(--accent);margin:6px 0}
     .note{margin-top:14px;font-size:11px;color:var(--muted);line-height:1.6}
     .err{color:#b91c1c;font-size:13px}
-    @media(max-width:760px){#app{flex-direction:column}#panel{width:auto;height:48%;border-left:0;border-top:1px solid var(--line)}#mapwrap{flex:1}}
+    .big{font-size:20px;font-weight:800;color:var(--accent)}
+    @media(max-width:760px){#app{flex-direction:column}#panel{width:auto;height:50%;border-left:0;border-top:1px solid var(--line)}#mapwrap{flex:1}}
   </style>
   <script type="text/javascript" src="https://map.vworld.kr/js/webglMapInit.js.do?version=3.0&apiKey=5DC81489-6568-473C-BB3D-3D2C651F18DD&domain=https%3A%2F%2Fteojabi.com"></script>
 </head>
@@ -41,7 +43,7 @@
   <div id="app">
     <div id="mapwrap">
       <div id="vmap"></div>
-      <div id="hint">지도를 이동해 위치를 찾고, <b>건물을 클릭</b>하면 검토 정보가 표시됩니다.</div>
+      <div id="hint">지도를 이동해 위치를 찾고, <b>건물을 클릭</b>하면 필지 경계와 신축 매스가 표시됩니다.</div>
       <div id="load">3D 지도 로딩 중…</div>
     </div>
     <aside id="panel">
@@ -49,168 +51,190 @@
         <input id="q" type="text" placeholder="주소 검색">
         <button id="qb" type="button">검색</button>
       </header>
-      <div id="panel-body"><p class="ph">건물을 클릭하거나 왼쪽 위에서 주소를 검색하세요.<br>필지 경계와 신축 매스가 3D로 표시되고, 용도지역·지구단위계획·건축물대장 등 검토 정보가 여기에 나옵니다.</p></div>
+      <div id="panel-body"><p class="ph">건물을 클릭하거나 위에서 주소를 검색하세요.<br>필지 경계와 <b>신축 매스</b>가 3D로 표시되고, 층수를 조절할 수 있습니다.</p></div>
     </aside>
   </div>
   <script>
   (function(){
     var IS_LOCAL = ['localhost','127.0.0.1'].indexOf(location.hostname) >= 0;
     var API = IS_LOCAL ? '' : 'https://api.teojabi.com/beta';
-    var viewer = null, READY = false, drawn = [], focusEntity = null;
+    var viewer = null, READY = false;
+    var baseEntities = [], massEntities = [], focusEntity = null;
+    var cur = { ring:null, foot:null, bcr:60, far:250, maxFloors:1, floors:1, area:0 };
 
     function showBody(html){ var b=document.getElementById('panel-body'); if(b) b.innerHTML=html; }
     function esc(v){ return String(v==null?'':v).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
 
     try {
-      var options = {
-        mapId: 'vmap',
-        initPosition: new vw.CameraPosition(new vw.CoordZ(126.97697039246044, 37.56842330471104, 900), new vw.Direction(0, -55, 0)),
-        logo: true, navigation: true
-      };
+      var options = { mapId:'vmap', initPosition: new vw.CameraPosition(new vw.CoordZ(126.97697039246044,37.56842330471104,900), new vw.Direction(0,-55,0)), logo:true, navigation:true };
       var map = new vw.Map(); map.setOption(options); map.start();
       vw.ws3dInitCallBack = function(){
         try { viewer = ws3d.viewer; } catch(e){}
         if(!viewer){ showBody('<p class="err">3D 뷰어 초기화 실패</p>'); return; }
         READY = true; var l=document.getElementById('load'); if(l) l.style.display='none'; setupClick();
       };
-      setTimeout(function(){ if(!READY){ var l=document.getElementById('load'); if(l) l.textContent='아직 로딩 중… (키 3D 권한/도메인 확인)'; } }, 8000);
+      setTimeout(function(){ if(!READY){ var l=document.getElementById('load'); if(l) l.textContent='아직 로딩 중…'; } }, 8000);
     } catch(e){ var l=document.getElementById('load'); if(l) l.textContent='오류: '+(e&&e.message?e.message:e); }
 
     function setupClick(){
       try {
         viewer.screenSpaceEventHandler.setInputAction(function(movement){
-          var cart = null;
-          try { cart = viewer.scene.pickPosition(movement.position); } catch(e){}
-          if(!cart || !Cesium.defined(cart)){ try { cart = viewer.camera.pickEllipsoid(movement.position, viewer.scene.globe.ellipsoid); } catch(e){} }
-          if(!cart || !Cesium.defined(cart)) return;
-          var c = Cesium.Cartographic.fromCartesian(cart); if(!c) return;
-          var lat = Cesium.Math.toDegrees(c.latitude), lng = Cesium.Math.toDegrees(c.longitude);
-          loadScene(API + '/api/scene?lat=' + lat + '&lng=' + lng, true);
+          var cart=null; try{ cart=viewer.scene.pickPosition(movement.position); }catch(e){}
+          if(!cart||!Cesium.defined(cart)){ try{ cart=viewer.camera.pickEllipsoid(movement.position, viewer.scene.globe.ellipsoid); }catch(e){} }
+          if(!cart||!Cesium.defined(cart)) return;
+          var c=Cesium.Cartographic.fromCartesian(cart); if(!c) return;
+          var lat=Cesium.Math.toDegrees(c.latitude), lng=Cesium.Math.toDegrees(c.longitude);
+          loadScene(API + '/api/scene?lat=' + lat + '&lng=' + lng);
         }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
       } catch(e){}
     }
 
-    function loadScene(url, fly){
+    function loadScene(url){
       showBody('<p class="ph">불러오는 중…</p>');
-      fetch(url, { credentials:'include' }).then(function(r){ return r.json(); }).then(function(s){
-        if(!s || s.status !== 'ready'){ showBody('<p class="err">'+esc(s&&s.message?s.message:'데이터를 찾지 못했습니다.')+'</p>'); return; }
-        drawScene(s); renderPanel(s); if(fly) flyTo(s);
+      fetch(url,{credentials:'include'}).then(function(r){ return r.json(); }).then(function(s){
+        if(!s||s.status!=='ready'){ showBody('<p class="err">'+esc(s&&s.message?s.message:'데이터를 찾지 못했습니다.')+'</p>'); return; }
+        onScene(s);
       }).catch(function(err){ showBody('<p class="err">불러오기 실패: '+esc(err&&err.message?err.message:err)+'</p>'); });
     }
 
-    function ringToFlat(ring){ var a=[]; for(var i=0;i<ring.length;i++){ a.push(ring[i][0], ring[i][1]); } return a; }
-    function ringCentroid(ring){ var x=0,y=0; for(var i=0;i<ring.length;i++){ x+=ring[i][0]; y+=ring[i][1]; } return [x/ring.length, y/ring.length]; }
-    function scaleRing(ring,f){ var c=ringCentroid(ring); return ring.map(function(p){ return [c[0]+(p[0]-c[0])*f, c[1]+(p[1]-c[1])*f]; }); }
-    function ringAreaM2(ring){ if(!ring||ring.length<3) return 0; var c=ringCentroid(ring), mLat=110540, mLng=111320*Math.cos(c[1]*Math.PI/180); var pts=ring.map(function(p){ return [(p[0]-c[0])*mLng,(p[1]-c[1])*mLat]; }); var a=0; for(var i=0;i<pts.length;i++){ var x1=pts[i][0],y1=pts[i][1],x2=pts[(i+1)%pts.length][0],y2=pts[(i+1)%pts.length][1]; a+=x1*y2-x2*y1; } return Math.round(Math.abs(a)/2); }
+    // ---- geometry helpers ----
+    function flat(ring){ var a=[]; for(var i=0;i<ring.length;i++){ a.push(ring[i][0], ring[i][1]); } return a; }
+    function centroid(ring){ var x=0,y=0; for(var i=0;i<ring.length;i++){ x+=ring[i][0]; y+=ring[i][1]; } return [x/ring.length, y/ring.length]; }
+    function scaleRing(ring,f){ var c=centroid(ring); return ring.map(function(p){ return [c[0]+(p[0]-c[0])*f, c[1]+(p[1]-c[1])*f]; }); }
+    function areaM2(ring){ if(!ring||ring.length<3) return 0; var c=centroid(ring), mLat=110540, mLng=111320*Math.cos(c[1]*Math.PI/180); var pts=ring.map(function(p){ return [(p[0]-c[0])*mLng,(p[1]-c[1])*mLat]; }); var a=0; for(var i=0;i<pts.length;i++){ var x1=pts[i][0],y1=pts[i][1],x2=pts[(i+1)%pts.length][0],y2=pts[(i+1)%pts.length][1]; a+=x1*y2-x2*y1; } return Math.round(Math.abs(a)/2); }
+    function heightRing(ring,h){ var a=[]; for(var i=0;i<ring.length;i++){ a.push(ring[i][0], ring[i][1], h); } a.push(ring[0][0], ring[0][1], h); return Cesium.Cartesian3.fromDegreesArrayHeights(a); }
 
-    function clearDrawn(){ for(var i=0;i<drawn.length;i++){ try{ viewer.entities.remove(drawn[i]); }catch(e){} } drawn=[]; focusEntity=null; }
+    function clear(list){ for(var i=0;i<list.length;i++){ try{ viewer.entities.remove(list[i]); }catch(e){} } return []; }
 
-    function drawScene(s){
-      if(!viewer) return;
-      clearDrawn();
-      var ring = s.parcel; if(!ring || ring.length<3) return;
-      var flat = ringToFlat(ring);
-      var closed = flat.concat([ring[0][0], ring[0][1]]);
-      var outline = viewer.entities.add({ polyline: { positions: Cesium.Cartesian3.fromDegreesArray(closed), width: 3, material: Cesium.Color.fromCssColorString('#1d4ed8'), clampToGround: true } });
-      drawn.push(outline);
-      drawn.push(viewer.entities.add({ polygon: { hierarchy: Cesium.Cartesian3.fromDegreesArray(flat), material: Cesium.Color.fromCssColorString('#3b82f6').withAlpha(0.18), classificationType: Cesium.ClassificationType.TERRAIN } }));
+    function onScene(s){
+      baseEntities = clear(baseEntities);
+      massEntities = clear(massEntities);
+      cur.ring = s.parcel;
+      if(!cur.ring || cur.ring.length<3) return;
       var a = s.analysis || {};
-      var bcr = (a.bcr!=null?a.bcr:60), far = (a.far!=null?a.far:250);
-      bcr = Math.max(10, Math.min(90, bcr)); far = Math.max(50, Math.min(1500, far));
-      var foot = scaleRing(ring, Math.sqrt(bcr/100));
-      var floors = Math.max(1, Math.floor(far/Math.max(bcr,1)));
-      var h = floors * 3.3;
-      var mass = viewer.entities.add({ polygon: { hierarchy: Cesium.Cartesian3.fromDegreesArray(ringToFlat(foot)), height: 0, extrudedHeight: h, material: Cesium.Color.fromCssColorString('#2563eb').withAlpha(0.8) } });
-      drawn.push(mass);
-      s._floors = floors; s._height = h;
-      focusEntity = mass;
+      cur.bcr = Math.max(10, Math.min(90, (a.bcr!=null?a.bcr:60)));
+      cur.far = Math.max(50, Math.min(1500, (a.far!=null?a.far:250)));
+      cur.foot = scaleRing(cur.ring, Math.sqrt(cur.bcr/100));
+      cur.area = areaM2(cur.ring);
+      var maxFl = Math.max(1, Math.floor(cur.far/Math.max(cur.bcr,1)));
+      var hlim = null; (a.districts||[]).forEach(function(d){ if(d.heightM!=null){ hlim = (hlim==null?d.heightM:Math.min(hlim,d.heightM)); } });
+      if(hlim) maxFl = Math.min(maxFl, Math.max(1, Math.floor(hlim/3.3)));
+      cur.maxFloors = Math.max(1, Math.min(40, maxFl));
+      cur.floors = cur.maxFloors;
+
+      // 필지 오버레이
+      var closed = flat(cur.ring).concat([cur.ring[0][0], cur.ring[0][1]]);
+      baseEntities.push(viewer.entities.add({ polygon:{ hierarchy: Cesium.Cartesian3.fromDegreesArray(flat(cur.ring)), material: Cesium.Color.fromCssColorString('#3b82f6').withAlpha(0.16), classificationType: Cesium.ClassificationType.TERRAIN } }));
+      baseEntities.push(viewer.entities.add({ polyline:{ positions: Cesium.Cartesian3.fromDegreesArray(closed), width:3.5, material: Cesium.Color.fromCssColorString('#1d4ed8'), clampToGround:true } }));
+
+      renderPanel(s);
+      drawMass();
+      flyTo(s);
+    }
+
+    function drawMass(){
+      massEntities = clear(massEntities);
+      if(!cur.foot) return;
+      var h = cur.floors * 3.3;
+      var fflat = flat(cur.foot);
+      var vol = viewer.entities.add({ polygon:{ hierarchy: Cesium.Cartesian3.fromDegreesArray(fflat), height:0, extrudedHeight:h, material: Cesium.Color.fromCssColorString('#2f6bff').withAlpha(0.72) } });
+      massEntities.push(vol); focusEntity = vol;
+      // 층선
+      var step = cur.floors>24?2:1;
+      for(var f=step; f<=cur.floors; f+=step){
+        massEntities.push(viewer.entities.add({ polyline:{ positions: heightRing(cur.foot, f*3.3), width:1.4, material: Cesium.Color.fromCssColorString('#dbeafe').withAlpha(0.85) } }));
+      }
+      // 상단 외곽
+      massEntities.push(viewer.entities.add({ polyline:{ positions: heightRing(cur.foot, h), width:2.4, material: Cesium.Color.fromCssColorString('#1e3a8a') } }));
+      // 수직 모서리
+      if(cur.foot.length<=40){
+        for(var i=0;i<cur.foot.length;i++){ var p=cur.foot[i]; massEntities.push(viewer.entities.add({ polyline:{ positions: Cesium.Cartesian3.fromDegreesArrayHeights([p[0],p[1],0, p[0],p[1],h]), width:1.1, material: Cesium.Color.fromCssColorString('#1e40af').withAlpha(0.65) } })); }
+      }
+      updateMassText();
+    }
+
+    function setMassText(){
+      var el=document.getElementById('masstext'); if(!el) return;
+      var h = Math.round(cur.floors*3.3);
+      var fa = areaM2(cur.foot);
+      var tot = Math.round(fa*cur.floors);
+      el.innerHTML = '새 건물: <b>'+cur.floors+'층</b> · 높이 '+h+'m · 연면적 약 '+tot.toLocaleString()+'㎡';
+    }
+    function updateMassText(){
+      var v=document.getElementById('mf-v'); if(v) v.textContent = cur.floors+'층';
+      setMassText();
     }
 
     function flyTo(s){
       try {
-        if(focusEntity){
-          var range = Math.max(160, (s._height||20) * 4 + 130);
-          var offset = new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(-38), range);
-          var pr = viewer.flyTo(focusEntity, { offset: offset, duration: 1.6 });
-          if(pr && pr.then){ pr.then(function(){}).catch(function(){}); }
-          return;
-        }
+        if(focusEntity){ var range = Math.max(180, (cur.floors*3.3)*4 + 150); var offset = new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(-38), range); var pr = viewer.flyTo(focusEntity, { offset: offset, duration:1.5 }); if(pr&&pr.then){ pr.catch(function(){}); } return; }
       } catch(e){}
-      try { var c = ringCentroid(s.parcel); viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(c[0], c[1], (s._height||20)*5+300), orientation:{ heading:0, pitch: Cesium.Math.toRadians(-60), roll:0 }, duration:1.6 }); } catch(e){}
+      try { var c=centroid(s.parcel); viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(c[0],c[1], (cur.floors*3.3)*5+320), orientation:{heading:0,pitch:Cesium.Math.toRadians(-60),roll:0}, duration:1.5 }); } catch(e){}
     }
 
     function kv(k,v){ return '<div class="kv"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>'; }
-    function num(v){ return v==null||v===''?null:Number(v); }
 
     function renderPanel(s){
-      var a = s.analysis || {};
-      var land = a.land || null;
-      var area = (land && land.areaM2!=null) ? land.areaM2 : ringAreaM2(s.parcel);
+      var a = s.analysis || {}; var land = a.land || null;
+      var area = (land && land.areaM2!=null) ? land.areaM2 : cur.area;
       var dong = (s.dong && s.dong.name) || '';
-      var html = '<h2>' + esc(s.address || '선택한 위치') + '</h2>';
+      var html = '<h2>'+esc(s.address||'선택한 위치')+'</h2>';
 
       html += '<div class="sec"><h3>기본</h3>';
       if(dong) html += kv('법정동', dong);
-      if(area) html += kv('필지면적', Number(area).toLocaleString() + ' ㎡');
-      if(land && land.category) html += kv('지목', land.category);
-      if(land && land.dataDate) html += kv('대장 기준일', land.dataDate);
+      if(area) html += kv('필지면적', Number(area).toLocaleString()+' ㎡');
+      if(land&&land.category) html += kv('지목', land.category);
+      html += '</div>';
+
+      html += '<div class="sec"><h3>새 건물 넣기</h3>';
+      html += '<div class="kv"><span>층수</span><b id="mf-v">'+cur.floors+'층</b></div>';
+      html += '<input id="mf" type="range" min="1" max="'+cur.maxFloors+'" value="'+cur.floors+'">';
+      html += '<div class="kv"><span>최고 층수(기본법규)</span><b>'+cur.maxFloors+'층</b></div>';
+      html += '<div class="mass" id="masstext"></div>';
       html += '</div>';
 
       html += '<div class="sec"><h3>용도 · 규제</h3>';
-      var zone = a.zone || a.originalZone;
-      html += kv('용도지역', zone || '확인 필요');
-      if(a.originalZone && a.zone && a.originalZone !== a.zone) html += kv('원 용도지역', a.originalZone);
-      html += kv('기준 용적률', a.far!=null ? a.far + '%' : '확인 필요');
-      html += kv('기준 건폐율', a.bcr!=null ? a.bcr + '%' : '확인 필요');
-      html += kv('도로폭', a.roadWidth!=null ? a.roadWidth + 'm' : '확인 필요');
+      var zone=a.zone||a.originalZone;
+      html += kv('용도지역', zone||'확인 필요');
+      html += kv('기준 용적률', a.far!=null?a.far+'%':'확인 필요');
+      html += kv('기준 건폐율', a.bcr!=null?a.bcr+'%':'확인 필요');
+      html += kv('도로폭', a.roadWidth!=null?a.roadWidth+'m':'확인 필요');
       html += '</div>';
 
       if((a.districts||[]).length){
         html += '<div class="sec"><h3>지구단위계획 기준</h3>';
         a.districts.forEach(function(d){
-          var parts=[];
-          if(d.standard!=null) parts.push('기준 '+d.standard+'%');
-          if(d.allowed!=null) parts.push('허용 '+d.allowed+'%');
-          if(d.upper!=null) parts.push('상한 '+d.upper+'%');
-          if(d.bcr!=null) parts.push('건폐 '+d.bcr+'%');
-          if(d.heightM!=null) parts.push('높이 '+d.heightM+'m');
-          var nm = d.name || '지구단위계획';
-          html += '<div class="card"><b>'+esc(nm)+'</b><br><small>'+esc(parts.length?parts.join(' · '):'기준값 원문 확인 필요')+'</small></div>';
+          var parts=[]; if(d.standard!=null)parts.push('기준 '+d.standard+'%'); if(d.allowed!=null)parts.push('허용 '+d.allowed+'%'); if(d.upper!=null)parts.push('상한 '+d.upper+'%'); if(d.bcr!=null)parts.push('건폐 '+d.bcr+'%'); if(d.heightM!=null)parts.push('높이 '+d.heightM+'m');
+          html += '<div class="card"><b>'+esc(d.name||'지구단위계획')+'</b><br><small>'+esc(parts.length?parts.join(' · '):'기준값 원문 확인 필요')+'</small></div>';
         });
         html += '</div>';
       }
 
-      var groups = (a.zones||[]).filter(function(z){ return z && z.title; });
-      if(groups.length){
+      if((a.zones||[]).length){
         html += '<div class="sec"><h3>구역</h3>';
-        groups.forEach(function(z){ html += kv(z.title, z.value || '-'); });
+        a.zones.forEach(function(z){ if(z&&z.title) html += kv(z.title, z.value||'-'); });
         html += '</div>';
       }
 
       if((a.buildings||[]).length){
         html += '<div class="sec"><h3>건축물대장(현황)</h3>';
         a.buildings.forEach(function(b){
-          var line=[];
-          if(b.use) line.push(b.use);
-          if(b.above!=null) line.push('지상 '+b.above+'층');
-          if(b.below!=null) line.push('지하 '+b.below+'층');
-          if(b.floorArea!=null) line.push('연면적 '+Number(b.floorArea).toLocaleString()+'㎡');
-          if(b.approval) line.push('승인 '+b.approval);
+          var line=[]; if(b.use)line.push(b.use); if(b.above!=null)line.push('지상 '+b.above+'층'); if(b.below!=null)line.push('지하 '+b.below+'층'); if(b.floorArea!=null)line.push('연면적 '+Number(b.floorArea).toLocaleString()+'㎡'); if(b.approval)line.push('승인 '+b.approval);
           html += '<div class="card"><b>'+esc(b.name||'건축물')+'</b><br><small>'+esc(line.join(' · ')||'상세 대장 확인')+'</small></div>';
         });
         html += '</div>';
       }
 
-      html += '<div class="mass">신축 시(기본 법규 참고): 약 <b>'+esc(s._floors||'-')+'층</b> · 높이 <b>'+(s._height?Math.round(s._height):'-')+'m</b></div>';
       html += '<p class="note">법정 기준·공공자료 참고값입니다. 지구단위계획 적용 획지, 사선·일조·접도·주차 등은 원문·전문가 확인이 필요합니다.</p>';
       showBody(html);
+
+      var mf=document.getElementById('mf');
+      if(mf){ mf.addEventListener('input', function(){ cur.floors = Number(mf.value); drawMass(); var v=document.getElementById('mf-v'); if(v)v.textContent=cur.floors+'층'; }); }
+      setMassText();
     }
 
-    document.getElementById('qb').addEventListener('click', function(){
-      var v = document.getElementById('q').value.trim();
-      if(v) loadScene(API + '/api/scene?q=' + encodeURIComponent(v), true);
-    });
-    document.getElementById('q').addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); document.getElementById('qb').click(); } });
+    document.getElementById('qb').addEventListener('click', function(){ var v=document.getElementById('q').value.trim(); if(v) loadScene(API+'/api/scene?q='+encodeURIComponent(v)); });
+    document.getElementById('q').addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); document.getElementById('qb').click(); } });
   })();
   </script>
 </body>
