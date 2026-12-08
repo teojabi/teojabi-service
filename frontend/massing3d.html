@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <title>VWorld 3D 테스트 | 터잡이</title>
+  <style>html,body{margin:0;height:100%}#vmap{position:absolute;inset:0}#msg{position:absolute;left:12px;top:12px;z-index:10;background:#fff;padding:8px 12px;border-radius:8px;font:13px/1.5 "Malgun Gothic",sans-serif;color:#334155;box-shadow:0 4px 14px rgba(0,0,0,.12)}</style>
+  <script type="text/javascript" src="https://map.vworld.kr/js/webglMapInit.js.do?version=3.0&apiKey=5DC81489-6568-473C-BB3D-3D2C651F18DD&domain=teojabi.com"></script>
+</head>
+<body>
+  <div id="vmap"></div>
+  <div id="msg">VWorld 3D 지도 로딩 중…</div>
+  <script>
+    function log(t){ var m=document.getElementById('msg'); if(m) m.textContent=t; }
+    try {
+      var options = {
+        mapId: 'vmap',
+        initPosition: new vw.CameraPosition(
+          new vw.CoordZ(126.97697039246044, 37.56842330471104, 800),
+          new vw.Direction(0, -90, 0)
+        ),
+        logo: true,
+        navigation: true
+      };
+      var map = new vw.Map();
+      map.setOption(options);
+      map.start();
+      vw.ws3dInitCallBack = function () {
+        try { var viewer = ws3d.viewer; } catch (_e) {}
+        log('3D 지도 로드 완료. 건물(텍스처)이 보이면 성공.');
+      };
+      setTimeout(function(){ if(document.getElementById('msg').textContent.indexOf('로드 중') >= 0) log('아직 로딩 중… (안 뜨면 키에 3D 지도 API 권한/도메인 확인 필요)'); }, 6000);
+    } catch (e) {
+      log('오류: ' + (e && e.message ? e.message : e));
+    }
+  </script>
+</body>
+</html>
