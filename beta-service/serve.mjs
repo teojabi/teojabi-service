@@ -621,9 +621,23 @@ createServer(async (request, response) => {
     return;
   }
   if (path==='/api/scene') {
-    const q=new URL(request.url,'http://localhost').searchParams.get('q')||'';
+    const sp=new URL(request.url,'http://localhost').searchParams;
+    const q=sp.get('q')||'';
+    const lat=Number(sp.get('lat')), lng=Number(sp.get('lng'));
+    const center=(Number.isFinite(lat)&&Number.isFinite(lng))?{lat,lng}:null;
     try {
-      const scene=await buildMassingScene(q);
+      const scene=await buildMassingScene(q,center);
+      if(scene.status==='ready'&&scene.pnu){
+        try{
+          const ctx=buildParcelContext(scene.pnu, await localRead('parcel-context',scene.pnu));
+          scene.analysis={
+            zone:(ctx.baseline&&ctx.baseline.zone)||null,
+            far:(ctx.baseline&&ctx.baseline.far)!=null?ctx.baseline.far:null,
+            bcr:(ctx.baseline&&ctx.baseline.bcr)!=null?ctx.baseline.bcr:null,
+            roadWidth:(ctx.road&&ctx.road.widthM)!=null?ctx.road.widthM:null,
+          };
+        }catch(_e){}
+      }
       send(response,request,scene,scene.status==='ready'?200:scene.status==='empty'?400:404);
     } catch { send(response,request,{status:'error'},503); }
     return;

@@ -151,17 +151,16 @@ async function findParcel(pnu, center) {
   return null;
 }
 
-export async function buildScene(q) {
+export async function buildScene(q, centerOpt) {
   q = String(q || '').trim();
-  if (!q) return { status: 'empty', message: '주소 또는 PNU를 입력하세요.' };
-
   let pnu = null, center = null, addr = q;
   if (/^\d{19}$/.test(q)) { pnu = q; }
-  else {
+  else if (centerOpt && Number.isFinite(centerOpt.lat) && Number.isFinite(centerOpt.lng)) { center = { lat: Number(centerOpt.lat), lng: Number(centerOpt.lng) }; addr = '선택한 위치'; }
+  else if (q) {
     const g = await geocode(q);
     if (!g) return { status: 'not_found', message: '주소를 찾지 못했습니다. 도로명 주소로 다시 시도하세요.' };
     center = { lat: g.lat, lng: g.lng }; pnu = g.pnu;
-  }
+  } else return { status: 'empty', message: '주소 또는 위치가 필요합니다.' };
 
   const parcelFeat = await findParcel(pnu, center);
   if (!parcelFeat) return { status: 'no_parcel', message: '해당 위치의 필지 경계를 찾지 못했습니다.' };

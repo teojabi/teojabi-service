@@ -4,21 +4,65 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow,noarchive">
-  <title>VWorld 3D 테스트 | 터잡이</title>
-  <style>html,body{margin:0;height:100%}#vmap{position:absolute;inset:0}#msg{position:absolute;left:12px;top:12px;z-index:10;background:#fff;padding:8px 12px;border-radius:8px;font:13px/1.5 "Malgun Gothic",sans-serif;color:#334155;box-shadow:0 4px 14px rgba(0,0,0,.12)}</style>
+  <title>3D 신축 검토 | 터잡이</title>
+  <style>
+    :root{--primary:#2563eb;--line:#e3e8ef;--muted:#64748b;--text:#0f172a}
+    *{box-sizing:border-box}
+    html,body{margin:0;height:100%}
+    body{font-family:"Malgun Gothic","Pretendard",system-ui,sans-serif;color:var(--text)}
+    #app{display:flex;height:100%}
+    #mapwrap{position:relative;flex:1;min-width:0}
+    #vmap{position:absolute;inset:0}
+    #hint{position:absolute;left:12px;bottom:12px;z-index:5;background:rgba(255,255,255,.85);padding:6px 10px;border-radius:8px;font-size:11px;color:var(--muted)}
+    #load{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;background:rgba(15,23,42,.82);color:#fff;padding:10px 16px;border-radius:10px;font-size:13px}
+    #panel{width:340px;flex-shrink:0;border-left:1px solid var(--line);background:#fff;display:flex;flex-direction:column;min-width:0}
+    #panel header{display:flex;gap:6px;padding:12px;border-bottom:1px solid var(--line)}
+    #q{flex:1;min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:9px;font:inherit;font-size:13px}
+    #qb{padding:9px 13px;border:0;border-radius:9px;background:var(--primary);color:#fff;font:inherit;font-weight:700;font-size:13px;cursor:pointer}
+    #panel-body{padding:16px;overflow:auto;flex:1}
+    #panel-body h2{font-size:15px;margin:0 0 4px;line-height:1.4}
+    .ph{color:var(--muted);font-size:13px;line-height:1.6}
+    .row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #f1f5f9;font-size:13px}
+    .row span{color:var(--muted)}
+    .row b{text-align:right}
+    .mass{margin-top:14px;padding:12px;border-radius:10px;background:#eef4ff;color:#1e40af;font-size:13px}
+    .note{margin-top:12px;font-size:11px;color:var(--muted);line-height:1.6}
+    .err{color:#b91c1c;font-size:13px}
+    @media(max-width:760px){#app{flex-direction:column}#panel{width:auto;height:46%;border-left:0;border-top:1px solid var(--line)}#mapwrap{flex:1}}
+  </style>
   <script type="text/javascript" src="https://map.vworld.kr/js/webglMapInit.js.do?version=3.0&apiKey=5DC81489-6568-473C-BB3D-3D2C651F18DD&domain=https%3A%2F%2Fteojabi.com"></script>
 </head>
 <body>
-  <div id="vmap"></div>
-  <div id="msg">VWorld 3D 지도 로딩 중…</div>
+  <div id="app">
+    <div id="mapwrap">
+      <div id="vmap"></div>
+      <div id="hint">지도를 이동해 위치를 찾고, <b>건물을 클릭</b>하면 검토 정보가 표시됩니다.</div>
+      <div id="load">3D 지도 로딩 중…</div>
+    </div>
+    <aside id="panel">
+      <header>
+        <input id="q" type="text" placeholder="주소 또는 PNU">
+        <button id="qb" type="button">검색</button>
+      </header>
+      <div id="panel-body"><p class="ph">건물을 클릭하거나 왼쪽 위에서 주소를 검색하세요.<br>필지 경계와 신축 매스가 3D로 표시됩니다.</p></div>
+    </aside>
+  </div>
   <script>
-    function log(t){ var m=document.getElementById('msg'); if(m) m.textContent=t; }
+  (function(){
+    var IS_LOCAL = ['localhost','127.0.0.1'].indexOf(location.hostname) >= 0;
+    var API = IS_LOCAL ? '' : 'https://api.teojabi.com/beta';
+    var viewer = null, READY = false;
+    var drawn = [];
+
+    function hideLoad(){ var l=document.getElementById('load'); if(l) l.style.display='none'; }
+    function showBody(html){ var b=document.getElementById('panel-body'); if(b) b.innerHTML=html; }
+
     try {
       var options = {
         mapId: 'vmap',
         initPosition: new vw.CameraPosition(
-          new vw.CoordZ(126.97697039246044, 37.56842330471104, 800),
-          new vw.Direction(0, -90, 0)
+          new vw.CoordZ(126.97697039246044, 37.56842330471104, 900),
+          new vw.Direction(0, -55, 0)
         ),
         logo: true,
         navigation: true
@@ -26,14 +70,103 @@
       var map = new vw.Map();
       map.setOption(options);
       map.start();
-      vw.ws3dInitCallBack = function () {
-        try { var viewer = ws3d.viewer; } catch (_e) {}
-        log('3D 지도 로드 완료. 건물(텍스처)이 보이면 성공.');
+
+      vw.ws3dInitCallBack = function(){
+        try { viewer = ws3d.viewer; } catch(e) {}
+        if(!viewer){ showBody('<p class="err">3D 뷰어를 초기화하지 못했습니다.</p>'); return; }
+        READY = true;
+        hideLoad();
+        setupClick();
       };
-      setTimeout(function(){ if(document.getElementById('msg').textContent.indexOf('로드 중') >= 0) log('아직 로딩 중… (안 뜨면 키에 3D 지도 API 권한/도메인 확인 필요)'); }, 6000);
-    } catch (e) {
-      log('오류: ' + (e && e.message ? e.message : e));
+      setTimeout(function(){ if(!READY){ var l=document.getElementById('load'); if(l) l.textContent='아직 로딩 중… (키 3D 권한/도메인 확인)'; } }, 8000);
+    } catch(e) {
+      var l=document.getElementById('load'); if(l) l.textContent='오류: '+(e&&e.message?e.message:e);
     }
+
+    function setupClick(){
+      try {
+        viewer.screenSpaceEventHandler.setInputAction(function(movement){
+          var cart = null;
+          try { cart = viewer.scene.pickPosition(movement.position); } catch(e){}
+          if(!cart || !Cesium.defined(cart)){ try { cart = viewer.camera.pickEllipsoid(movement.position, viewer.scene.globe.ellipsoid); } catch(e){} }
+          if(!cart || !Cesium.defined(cart)) return;
+          var c = Cesium.Cartographic.fromCartesian(cart);
+          if(!c) return;
+          var lat = Cesium.Math.toDegrees(c.latitude), lng = Cesium.Math.toDegrees(c.longitude);
+          loadScene(API + '/api/scene?lat=' + lat + '&lng=' + lng, true);
+        }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+      } catch(e){}
+    }
+
+    function loadScene(url, fly){
+      showBody('<p class="ph">불러오는 중…</p>');
+      fetch(url, { credentials: 'include' }).then(function(r){ return r.json(); }).then(function(s){
+        if(!s || s.status !== 'ready'){ showBody('<p class="err">'+(s&&s.message?s.message:'데이터를 찾지 못했습니다.')+'</p>'); return; }
+        drawScene(s);
+        renderPanel(s);
+        if(fly) flyTo(s);
+      }).catch(function(err){ showBody('<p class="err">불러오기 실패: '+(err&&err.message?err.message:err)+'</p>'); });
+    }
+
+    function ringToFlat(ring){ var a=[]; for(var i=0;i<ring.length;i++){ a.push(ring[i][0], ring[i][1]); } return a; }
+    function ringCentroid(ring){ var x=0,y=0; for(var i=0;i<ring.length;i++){ x+=ring[i][0]; y+=ring[i][1]; } return [x/ring.length, y/ring.length]; }
+    function scaleRing(ring,f){ var c=ringCentroid(ring); return ring.map(function(p){ return [c[0]+(p[0]-c[0])*f, c[1]+(p[1]-c[1])*f]; }); }
+    function ringAreaM2(ring){ if(!ring||ring.length<3) return 0; var c=ringCentroid(ring), mLat=110540, mLng=111320*Math.cos(c[1]*Math.PI/180); var pts=ring.map(function(p){ return [(p[0]-c[0])*mLng,(p[1]-c[1])*mLat]; }); var a=0; for(var i=0;i<pts.length;i++){ var x1=pts[i][0],y1=pts[i][1],x2=pts[(i+1)%pts.length][0],y2=pts[(i+1)%pts.length][1]; a+=x1*y2-x2*y1; } return Math.round(Math.abs(a)/2); }
+
+    function clearDrawn(){ for(var i=0;i<drawn.length;i++){ try { viewer.entities.remove(drawn[i]); } catch(e){} } drawn=[]; }
+
+    function drawScene(s){
+      if(!viewer) return;
+      clearDrawn();
+      var ring = s.parcel; if(!ring || ring.length<3) return;
+      var flat = ringToFlat(ring);
+      var closed = flat.concat([ring[0][0], ring[0][1]]);
+      drawn.push(viewer.entities.add({ polyline: { positions: Cesium.Cartesian3.fromDegreesArray(closed), width: 3, material: Cesium.Color.fromCssColorString('#1d4ed8'), clampToGround: true } }));
+      drawn.push(viewer.entities.add({ polygon: { hierarchy: Cesium.Cartesian3.fromDegreesArray(flat), material: Cesium.Color.fromCssColorString('#3b82f6').withAlpha(0.18), classificationType: Cesium.ClassificationType.TERRAIN } }));
+      var a = s.analysis || {};
+      var bcr = (a.bcr!=null?a.bcr:60), far = (a.far!=null?a.far:250);
+      bcr = Math.max(10, Math.min(90, bcr)); far = Math.max(50, Math.min(1500, far));
+      var foot = scaleRing(ring, Math.sqrt(bcr/100));
+      var floors = Math.max(1, Math.floor(far/Math.max(bcr,1)));
+      var h = floors * 3.3;
+      drawn.push(viewer.entities.add({ polygon: { hierarchy: Cesium.Cartesian3.fromDegreesArray(ringToFlat(foot)), height: 0, extrudedHeight: h, material: Cesium.Color.fromCssColorString('#2563eb').withAlpha(0.8) } }));
+      s._floors = floors; s._height = h;
+    }
+
+    function flyTo(s){
+      var c = ringCentroid(s.parcel);
+      var h = (s._height || 20) * 5 + 250;
+      try { viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(c[0], c[1], h), orientation: { heading: 0, pitch: Cesium.Math.toRadians(-35), roll: 0 }, duration: 1.6 }); } catch(e){}
+    }
+
+    function renderPanel(s){
+      var a = s.analysis || {};
+      var area = ringAreaM2(s.parcel);
+      var dong = (s.dong && s.dong.name) || '-';
+      var html = '';
+      html += '<h2>' + (s.address || '선택한 위치') + '</h2>';
+      html += row('PNU', s.pnu || '-');
+      html += row('법정동', dong);
+      html += row('필지면적', area ? area.toLocaleString() + ' ㎡' : '-');
+      html += row('용도지역', a.zone || '확인 필요');
+      html += row('기준 용적률', a.far != null ? a.far + '%' : '확인 필요');
+      html += row('기준 건폐율', a.bcr != null ? a.bcr + '%' : '확인 필요');
+      html += row('도로폭', a.roadWidth != null ? a.roadWidth + 'm' : '확인 필요');
+      html += row('주변 건물', (s.buildings ? s.buildings.length : 0) + '동');
+      html += '<div class="mass">신축 시(기본 법규 참고): 약 <b>' + (s._floors||'-') + '층</b> · 높이 <b>' + (s._height?Math.round(s._height):'-') + 'm</b></div>';
+      html += '<p class="note">참고값입니다. 사선·일조·접도·주차·지구단위계획 세부는 원문·전문가 확인이 필요합니다.</p>';
+      showBody(html);
+    }
+    function row(k,v){ return '<div class="row"><span>'+k+'</span><b>'+v+'</b></div>'; }
+
+    document.getElementById('qb').addEventListener('click', function(){
+      var v = document.getElementById('q').value.trim();
+      if(v) loadScene(API + '/api/scene?q=' + encodeURIComponent(v), true);
+    });
+    document.getElementById('q').addEventListener('keydown', function(e){
+      if(e.key === 'Enter'){ e.preventDefault(); document.getElementById('qb').click(); }
+    });
+  })();
   </script>
 </body>
 </html>
