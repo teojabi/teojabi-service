@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <title>VWorld 3D 타일셋 스파이크 | 터잡이</title>
+  <style>
+    html,body{margin:0;height:100%}
+    #vmap{position:absolute;inset:0}
+    #log{position:absolute;left:10px;top:10px;width:min(560px,92vw);max-height:80vh;overflow:auto;background:rgba(15,23,42,.9);color:#e2e8f0;font:12px/1.5 Consolas,monospace;padding:12px 14px;border-radius:10px;white-space:pre-wrap;z-index:20}
+    #log b{color:#93c5fd}
+    .ok{color:#86efac}.bad{color:#fca5a5}
+  </style>
+  <script type="text/javascript" src="https://map.vworld.kr/js/webglMapInit.js.do?version=3.0&apiKey=5DC81489-6568-473C-BB3D-3D2C651F18DD&domain=https%3A%2F%2Fteojabi.com"></script>
+</head>
+<body>
+  <div id="vmap"></div>
+  <pre id="log">VWorld 3D 로딩 중…</pre>
+  <script>
+  (function(){
+    var lines = [];
+    function log(t){ lines.push(t); var el=document.getElementById('log'); if(el) el.innerHTML = lines.join('\n'); }
+    function keysOf(o, max){ try{ return Object.keys(o).slice(0, max||40).join(', '); }catch(e){ return '(err)'; } }
+
+    try {
+      var options = { mapId:'vmap', initPosition: new vw.CameraPosition(new vw.CoordZ(126.97697039246044,37.56842330471104,900), new vw.Direction(0,-55,0)), logo:true, navigation:true };
+      var map = new vw.Map(); map.setOption(options); map.start();
+      log('map.start() 호출');
+
+      vw.ws3dInitCallBack = function(){
+        log('ws3dInitCallBack 진입');
+        var viewer=null; try{ viewer=ws3d.viewer; }catch(e){ log('ws3d.viewer 오류: '+e); }
+        if(!viewer){ log('viewer 없음'); return; }
+        log(log.constructor.name ? '' : '');
+        log('Cesium 정의: ' + (typeof Cesium!=='undefined') + (typeof Cesium!=='undefined' && Cesium.VERSION ? '  VERSION='+Cesium.VERSION : ''));
+        log('Cesium.CustomShader 존재: ' + (typeof Cesium!=='undefined' && typeof Cesium.CustomShader==='function'));
+        log('Cesium.LightingModel 존재: ' + (typeof Cesium!=='undefined' && !!Cesium.LightingModel));
+        log('viewer keys: ' + keysOf(viewer, 50));
+        var scene = viewer.scene; log('scene 정의: '+!!scene);
+        if(scene){ log('scene keys: ' + keysOf(scene, 50)); }
+
+        // 타일셋 탐색은 로딩에 시간이 걸리므로 여러 시점에 시도
+        [2000, 5000, 9000].forEach(function(ms){
+          setTimeout(function(){ scan(ms); }, ms);
+        });
+      };
+    } catch(e){ log('초기화 오류: '+(e&&e.message?e.message:e)); }
+
+    function getPrimitive(col, i){ try{ return col.get ? col.get(i) : col[i]; }catch(e){ return null; } }
+    function primCount(col){ try{ return col && col.length!=null ? col.length : -1; }catch(e){ return -1; } }
+
+    var applied=false;
+    function scan(ms){
+      var viewer; try{ viewer=ws3d.viewer; }catch(e){ return; }
+      if(!viewer||!viewer.scene){ log('['+ms+'ms] scene 없음'); return; }
+      var col = viewer.scene.primitives;
+      if(!col){ log('['+ms+'ms] scene.primitives 없음'); return; }
+      var n = primCount(col);
+      log('['+ms+'ms] scene.primitives 수: '+n);
+      var found=[];
+      walk(col, 0, found);
+      log('  → Cesium3DTileset 개수: '+found.length);
+      found.forEach(function(t,idx){
+        log('  [tileset '+idx+'] tilesLoaded='+t.tilesLoaded+' maximumScreenSpaceError='+t.maximumScreenSpaceError+(t._root?  '' : ''));
+      });
+      if(found.length && !applied){ applied=true; tryCustomShader(found); }
+    }
+
+    function walk(col, depth, found){
+      var n=primCount(col); if(n<0) return;
+      for(var i=0;i<n;i++){
+        var p=getPrimitive(col,i); if(!p) continue;
+        var cname=''; try{ cname=p.constructor?p.constructor.name:'?'; }catch(e){}
+        // 중첩 PrimitiveCollection
+        if(p && p.length!=null && p.get && !(typeof Cesium!=='undefined' && Cesium.Cesium3DTileset && p instanceof Cesium.Cesium3DTileset)){
+          if(depth<3) walk(p, depth+1, found);
+          continue;
+        }
+        try{
+          if(typeof Cesium!=='undefined' && Cesium.Cesium3DTileset && p instanceof Cesium.Cesium3DTileset){ found.push(p); }
+        }catch(e){}
+        if(depth===0 && i<12){ log('    prim['+i+']='+cname); }
+      }
+    }
+
+    function tryCustomShader(list){
+      log('--- CustomShader 적용 시도 ---');
+      if(typeof Cesium==='undefined' || typeof Cesium.CustomShader!=='function'){ log('CustomShader 미지원 → A 불가 가능성'); return; }
+      var t=list[0];
+      try{
+        t.customShader = new Cesium.CustomShader({
+          lightingModel: (Cesium.LightingModel&&Cesium.LightingModel.UNLIT)||undefined,
+          fragmentShaderText: 'void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material){ material.diffuse = vec3(0.95,0.94,0.90); material.alpha = 1.0; }'
+        });
+        log('customShader 설정 성공 (건물이 단색으로 바뀌면 성공)');
+      }catch(e){ log('customShader 실패: '+(e&&e.message?e.message:e)); }
+
+      // 폴백: style color
+      try{
+        t.style = new Cesium.Cesium3DTileStyle({ color: "color('#efece5')" });
+        log('style color(틴트) 적용(폴백)');
+      }catch(e){ log('style 실패: '+(e&&e.message?e.message:e)); }
+    }
+  })();
+  </script>
+</body>
+</html>
