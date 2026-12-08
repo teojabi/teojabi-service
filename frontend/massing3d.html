@@ -170,17 +170,20 @@
     function flyTo(s){
       try {
         if(focusEntity){
-          var heading = viewer.camera.heading;   // 현재 방향 유지
-          var pitch = viewer.camera.pitch;
-          var span = spanMeters(cur.ring);
-          var range = Math.max(230, span*2.6, (cur.floors*3.3)*3); // 너무 가깝지 않게
-          var offset = new Cesium.HeadingPitchRange(heading, pitch, range);
-          var pr = viewer.flyTo(focusEntity, { offset: offset, duration:1.2 });
-          if(pr&&pr.then){ pr.catch(function(){}); }
+          var c = centroid(cur.ring);
+          var midH = (cur.floors*3.3)/2;
+          var C = Cesium.Cartesian3.fromDegrees(c[0], c[1], midH);
+          var P = viewer.camera.positionWC;
+          var curDist = Cesium.Cartesian3.distance(P, C);
+          var minDist = Math.max(70, (cur.floors*3.3)*2 + spanMeters(cur.ring)*1.1);
+          var target = Math.min(curDist, Math.max(minDist, curDist*0.85)); // 줌아웃 방지 + 약하게 줌인
+          var ratio = target / Math.max(curDist, 1);
+          var newPos = Cesium.Cartesian3.lerp(C, P, ratio, new Cesium.Cartesian3());
+          viewer.camera.flyTo({ destination: newPos, orientation:{ heading: viewer.camera.heading, pitch: viewer.camera.pitch, roll: 0 }, duration: 1.1 });
           return;
         }
       } catch(e){}
-      try { var c=centroid(s.parcel); viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(c[0],c[1], (cur.floors*3.3)*5+320), orientation:{heading:viewer.camera.heading,pitch:viewer.camera.pitch,roll:0}, duration:1.2 }); } catch(e){}
+      try { var c2=centroid(s.parcel); viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(c2[0],c2[1], (cur.floors*3.3)*5+320), orientation:{heading:viewer.camera.heading,pitch:viewer.camera.pitch,roll:0}, duration:1.1 }); } catch(e){}
     }
 
     function kv(k,v){ return '<div class="kv"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>'; }
