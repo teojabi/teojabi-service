@@ -634,7 +634,7 @@ createServer(async (request, response) => {
     if(m.length!==4||m.some(n=>!Number.isFinite(n))){send(response,request,{status:'error'},400);return;}
     try {
       const img=await getBasemap(m[0],m[1],m[2],m[3],1024,1024);
-      response.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public, max-age=3600','X-Content-Type-Options':'nosniff'});
+      response.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public, max-age=3600','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'cross-origin'});
       response.end(request.method==='HEAD'?undefined:img);
     } catch { response.writeHead(502,{'Content-Type':'text/plain; charset=utf-8'}); response.end('basemap error'); }
     return;

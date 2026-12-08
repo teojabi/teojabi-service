@@ -277,12 +277,12 @@ function loadBasemap(bbox, rect) {
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.minFilter = THREE.LinearFilter;
     const { minx, maxx, minz, maxz } = rect;
-    const y = -0.35;
+    const y = -0.1;
     const NW = [minx, y, -maxz], NE = [maxx, y, -maxz], SW = [minx, y, -minz], SE = [maxx, y, -minz];
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute([...NW, ...SW, ...SE, ...NW, ...SE, ...NE], 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 1, 0, 1, 1], 2));
-    basemapGroup.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex })));
+    basemapGroup.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })));
   }, undefined, () => {});
 }
 
@@ -306,7 +306,7 @@ async function loadScene(q) {
     const dong = s.dong && s.dong.name ? ` · ${s.dong.name}` : '';
     setStatus(`${s.address || ''}${dong} · 필지 ${s.pnu || ''} · 건물 ${s.buildings.length}동 · 도로 ${(s.roads || []).length}${est}`);
   } catch (e) {
-    setStatus('불러오기 실패(배포 반영 지연일 수 있어요). 잠시 후 다시 시도하세요.', true);
+    setStatus('불러오기 실패: ' + (e && e.message ? e.message : '알 수 없는 오류'), true);
   }
 }
 
