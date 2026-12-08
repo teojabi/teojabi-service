@@ -80,6 +80,17 @@ function parseCoords(s) {
     return (Number.isFinite(x) && Number.isFinite(y)) ? [x, y] : null;
   }).filter(Boolean);
 }
+function pointInRing(px, py, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1];
+    const intersect = ((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi) + xi);
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+function ringArea3857(ring) { let a = 0; for (let i = 0; i < ring.length; i++) { const [x1, y1] = ring[i], [x2, y2] = ring[(i + 1) % ring.length]; a += x1 * y2 - x2 * y1; } return Math.abs(a) / 2; }
+function ringCentroid3857(ring) { let x = 0, y = 0; for (const p of ring) { x += p[0]; y += p[1]; } return [x / ring.length, y / ring.length]; }
 function field(block, tag) {
   const m = new RegExp(`<(?:\\w+:)?${tag}>([^<]*)</(?:\\w+:)?${tag}>`).exec(block);
   return m ? m[1].trim() : null;
@@ -144,9 +155,17 @@ async function findParcel(pnu, center) {
   }
   if (center) {
     const [cx, cy] = lonLatTo3857(center.lng, center.lat);
-    const d = 20;
-    const fs = parseFeatures(await reqWfs('lp_pa_cbnd_bubun', `bbox=${cx - d},${cy - d},${cx + d},${cy + d}&maxFeatures=30`));
-    if (fs.length) return fs.find((f) => f.pnu === pnu) || fs[0];
+    const d = 12;
+    const fs = parseFeatures(await reqWfs('lp_pa_cbnd_bubun', `bbox=${cx - d},${cy - d},${cx + d},${cy + d}&maxFeatures=40`));
+    if (fs.length) {
+      // 클릭 지점을 실제로 포함하는 필지 우선(여러 개면 면적 최소)
+      const inside = fs.filter((f) => pointInRing(cx, cy, f.ring));
+      if (inside.length) { inside.sort((a, b) => ringArea3857(a.ring) - ringArea3857(b.ring)); return inside[0]; }
+      // 포함하는 필지가 없으면 중심이 가장 가까운 필지
+      let best = null, bd = Infinity;
+      for (const f of fs) { const c = ringCentroid3857(f.ring); const dd = (c[0] - cx) * (c[0] - cx) + (c[1] - cy) * (c[1] - cy); if (dd < bd) { bd = dd; best = f; } }
+      return best || fs[0];
+    }
   }
   return null;
 }
