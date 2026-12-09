@@ -27,11 +27,11 @@ function optimizeViewer(v) {
     try { if (typeof v.resolutionScale === 'number') v.resolutionScale = 1.0; } catch (e) {}
     try { if ('resolutionScale' in sc) sc.resolutionScale = 1.0; } catch (e) {}
     try { sc.globe.enableLighting = false; } catch (e) {}
-    try { sc.globe.showGroundAtmosphere = false; } catch (e) {}
-    try { sc.fog.enabled = false; } catch (e) {}
-    try { sc.skyAtmosphere.show = false; } catch (e) {}
-    try { sc.sun.show = false; } catch (e) {}
-    try { sc.moon.show = false; } catch (e) {}
+    try { sc.globe.showGroundAtmosphere = true; } catch (e) {}
+    try { sc.fog.enabled = true; } catch (e) {}
+    try { sc.skyAtmosphere.show = true; } catch (e) {}
+    try { sc.sun.show = true; } catch (e) {}
+    try { sc.moon.show = true; } catch (e) {}
     try { sc.postProcessStages.fxaa.enabled = false; } catch (e) {}
     try { sc.postProcessStages.bloom.enabled = false; } catch (e) {}
     try { sc.shadows = false; } catch (e) {}
