@@ -1,5 +1,7 @@
 import * as geo from './massing-inline.mjs';
 
+const PENCIL = 'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'24\' height=\'24\' viewBox=\'0 0 24 24\'%3E%3Cpath fill=\'%23111\' d=\'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z\'/%3E%3C/svg%3E") 2 22, pointer';
+
 export function setupArchLine(opt) {
   const bar = opt.bar, wrap = opt.wrap;
   if (!bar || !wrap) return;
@@ -25,7 +27,7 @@ export function setupArchLine(opt) {
   const edgeLabel = panel.querySelector('.tj-lp-edge-v');
 
   let open = false, edges = null, sel = -1, curLoop = null, curSelGeom = null;
-  let edgePolys = [], refPolys = [], prevPolys = [], mapClickBound = false;
+  let edgePolys = [], refPolys = [], prevPolys = [], bound = false, mapEl = null, dataClickable = true;
 
   function N() { return opt.getNaver && opt.getNaver(); }
   function M() { return opt.getMap && opt.getMap(); }
@@ -79,24 +81,20 @@ export function setupArchLine(opt) {
     clear(edgePolys); clear(refPolys);
     if (selGeom !== curLoop) {
       try {
-        const ref = new Ns.Polyline({ map: Mp, path: curLoop.concat([curLoop[0]]).map(function (q) { return new Ns.LatLng(q[1], q[0]); }), strokeColor: '#94a3b8', strokeOpacity: 0.5, strokeWeight: 2, zIndex: 1 });
-        refPolys.push(ref);
+        refPolys.push(new Ns.Polyline({ map: Mp, path: curLoop.concat([curLoop[0]]).map(function (q) { return new Ns.LatLng(q[1], q[0]); }), strokeColor: '#94a3b8', strokeOpacity: 0.5, strokeWeight: 2, zIndex: 1, clickable: false }));
       } catch (e) {}
     }
     for (let i = 0; i < selGeom.length; i++) {
       const a = selGeom[i], b = selGeom[(i + 1) % selGeom.length];
-      (function (idx) {
-        const pl = new Ns.Polyline({ map: Mp, path: [new Ns.LatLng(a[1], a[0]), new Ns.LatLng(b[1], b[0])], strokeColor: '#1d4ed8', strokeOpacity: 0.6, strokeWeight: 4, zIndex: 3 });
-        Ns.Event.addListener(pl, 'click', function () { sel = idx; styleEdges(); updatePanel(); });
-        edgePolys.push(pl);
-      })(i);
+      try {
+        edgePolys.push(new Ns.Polyline({ map: Mp, path: [new Ns.LatLng(a[1], a[0]), new Ns.LatLng(b[1], b[0])], strokeColor: '#1d4ed8', strokeOpacity: 0.6, strokeWeight: 4, zIndex: 3, clickable: false }));
+      } catch (e) {}
     }
     styleEdges();
     clear(prevPolys);
     if (foot) {
       try {
-        const poly = new Ns.Polygon({ map: Mp, paths: foot.map(function (q) { return new Ns.LatLng(q[1], q[0]); }), fillColor: '#2f6bff', fillOpacity: 0.18, strokeColor: '#2f6bff', strokeWeight: 1, zIndex: 2, clickable: false });
-        prevPolys.push(poly);
+        prevPolys.push(new Ns.Polygon({ map: Mp, paths: foot.map(function (q) { return new Ns.LatLng(q[1], q[0]); }), fillColor: '#2f6bff', fillOpacity: 0.18, strokeColor: '#2f6bff', strokeWeight: 1, zIndex: 2, clickable: false }));
       } catch (e) {}
     }
     updatePanel();
@@ -109,9 +107,9 @@ export function setupArchLine(opt) {
     return Math.hypot(ax + t * dx, ay + t * dy);
   }
 
-  function selectNearest(lat, lng) {
+  function nearest(lat, lng) {
     const g = curSelGeom;
-    if (!g || !g.length) return;
+    if (!g || !g.length) return -1;
     const mLat = 111320, mLng = 111320 * Math.cos(lat * Math.PI / 180);
     let best = -1, bd = 1e9;
     for (let i = 0; i < g.length; i++) {
@@ -121,18 +119,32 @@ export function setupArchLine(opt) {
       const d = segDist0(ax, ay, bx, by);
       if (d < bd) { bd = d; best = i; }
     }
-    if (best >= 0 && bd <= 3.0) { sel = best; styleEdges(); updatePanel(); }
+    return bd <= 3.0 ? best : -1;
   }
 
-  function bindMapClick() {
-    if (mapClickBound) return;
+  function setCursor(on) {
+    if (!mapEl) { try { mapEl = M() && M().getDiv(); } catch (e) {} }
+    if (!mapEl) return;
+    try { mapEl.style.cursor = on ? PENCIL : ''; } catch (e) {}
+  }
+
+  function bind() {
+    if (bound) return;
     const Ns = N(), Mp = M();
     if (!Ns || !Mp) return;
-    mapClickBound = true;
+    bound = true;
+    try { mapEl = Mp.getDiv(); } catch (e) {}
+    try { if (Mp.data && Mp.data.setClickable) { dataClickable = true; Mp.data.setClickable(false); } } catch (e) {}
     Ns.Event.addListener(Mp, 'click', function (e) {
       if (!open) return;
       const c = e && e.coord; if (!c) return;
-      selectNearest(c.lat(), c.lng());
+      const idx = nearest(c.lat(), c.lng());
+      if (idx >= 0) { sel = idx; styleEdges(); updatePanel(); }
+    });
+    Ns.Event.addListener(Mp, 'mousemove', function (e) {
+      if (!open) return;
+      const c = e && e.coord; if (!c) return;
+      setCursor(nearest(c.lat(), c.lng()) >= 0);
     });
   }
 
@@ -161,10 +173,12 @@ export function setupArchLine(opt) {
     if (open) {
       allRange.value = String(opt.getUniform ? opt.getUniform() : 0);
       sel = -1;
-      bindMapClick();
+      bind();
       draw(); emit();
     } else {
       clearAll();
+      setCursor(false);
+      try { const Mp = M(); if (Mp && Mp.data && Mp.data.setClickable && dataClickable) Mp.data.setClickable(true); } catch (e) {}
     }
   });
 }
