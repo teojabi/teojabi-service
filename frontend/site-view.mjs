@@ -33,8 +33,8 @@ try{
     setTimeout(function(){try{var primary=$('.site-col-primary'),aside=$('.site-col-aside'),inputCard=$('.site-input-card'),ctx=$('.site-context-card');if(primary&&inputCard&&!primary.contains(inputCard))primary.appendChild(inputCard);if(aside&&ctx&&!aside.contains(ctx))aside.insertBefore(ctx,aside.firstChild);var pk2=$('.site-picker'),w2=$('.site-map-wrap'),bel=document.querySelector('.tj-2d3d');if(pk2&&w2){pk2.insertBefore(w2,pk2.firstChild);}if(pk2&&bel){pk2.insertBefore(bel,w2);}}catch(e){};setTimeout(function(){try{if(typeof map!=='undefined'&&map&&map.refresh)map.refresh();}catch(e){};try{window.dispatchEvent(new Event('resize'));}catch(e){}},250);},0);
     let mod3d=null,on3d=false;
     const setMode=three=>{on3d=three;b2.classList.toggle('active',!three);b3.classList.toggle('active',three);};
-    b2.addEventListener('click',()=>{if(mod3d)mod3d.unmount();setMode(false);});
-    b3.addEventListener('click',async()=>{const list=[...selected.values()];if(!list.length){alert('필지를 먼저 선택하세요.');return;}const parcels=list.map(ringOf).filter(Boolean);const f=Number(draft&&draft.fields&&draft.fields.far)||250;const bc=Number(draft&&draft.fields&&draft.fields.bcr)||60;const hh=Number(draft&&draft.fields&&draft.fields.height)||0;try{if(!mod3d)mod3d=await import('./massing-inline.mjs');if(getComputedStyle(wrap3d).position==='static')wrap3d.style.position='relative';await mod3d.mount(wrap3d,parcels,{far:f,bcr:bc,height:hh});setMode(true);}catch(e){alert('3D 뷰를 불러오지 못했습니다.');console.error(e);}});
+    b2.addEventListener('click',()=>{if(mod3d)mod3d.unmount();if(window.__tj3d)window.__tj3d.on=false;setMode(false);});
+    b3.addEventListener('click',async()=>{const list=[...selected.values()];if(!list.length){alert('필지를 먼저 선택하세요.');return;}const parcels=list.map(ringOf).filter(Boolean);const f=Number(draft&&draft.fields&&draft.fields.far)||250;const bc=Number(draft&&draft.fields&&draft.fields.bcr)||60;const hh=Number(draft&&draft.fields&&draft.fields.height)||0;try{if(!mod3d)mod3d=await import('./massing-inline.mjs');if(getComputedStyle(wrap3d).position==='static')wrap3d.style.position='relative';await mod3d.mount(wrap3d,parcels,{far:f,bcr:bc,height:hh});window.__tj3d={mod:mod3d,on:true,update:function(ff,fb,fh){try{var l=[...selected.values()];var ps=l.map(ringOf).filter(Boolean);mod3d.update(ps,{far:ff,bcr:fb,height:fh});}catch(e){}}};setMode(true);}catch(e){alert('3D 뷰를 불러오지 못했습니다.');console.error(e);}});
     console.log('[tj3d] toggle added');
   }
   setTimeout(function(){try{window.dispatchEvent(new Event('resize'));}catch(e){}},120);
@@ -58,7 +58,7 @@ try{
       p.querySelector('#tj-bcr-v').textContent=bcr+'%';p.querySelector('#tj-fl-v').textContent=fl+'층';
       p.querySelector('#tj-metrics').innerHTML='대지 '+site.toLocaleString()+'㎡ · 건축 '+foot.toLocaleString()+'㎡ · 연면적 '+total.toLocaleString()+'㎡<br>건폐율 '+bcr+'% · 용적률 '+far+'%';
       draft.fields.bcr=String(bcr);draft.fields.far=String(far);draft.fields.height=String(Math.round(fl*3.3));
-      const e1=document.getElementById('site-bcr');if(e1)e1.value=String(bcr);const e2=document.getElementById('site-far');if(e2)e2.value=String(far);const e3=document.getElementById('site-height');if(e3)e3.value=String(Math.round(fl*3.3));
+      const e1=document.getElementById('site-bcr');if(e1)e1.value=String(bcr);const e2=document.getElementById('site-far');if(e2)e2.value=String(far);const e3=document.getElementById('site-height');if(e3)e3.value=String(Math.round(fl*3.3));if(window.__tj3d&&window.__tj3d.on&&window.__tj3d.update)window.__tj3d.update(far,bcr,Math.round(fl*3.3));
     };
     bcrEl.addEventListener('input',sync);flEl.addEventListener('input',sync);sync();
     console.log('[tj3d] card controls added');
