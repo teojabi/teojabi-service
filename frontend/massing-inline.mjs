@@ -27,6 +27,7 @@ function optimizeViewer(v) {
     try { if (typeof v.resolutionScale === 'number') v.resolutionScale = 0.9; } catch (e) {}
     try { if ('resolutionScale' in sc) sc.resolutionScale = 0.9; } catch (e) {}
     try { sc.globe.maximumScreenSpaceError = 8; } catch (e) {}
+    try { if (sc.screenSpaceCameraController) sc.screenSpaceCameraController.maximumZoomDistance = 2500; } catch (e) {}
     try { sc.globe.enableLighting = false; } catch (e) {}
     try { sc.globe.showGroundAtmosphere = false; } catch (e) {}
     try { sc.fog.enabled = false; } catch (e) {}
@@ -41,7 +42,7 @@ function optimizeViewer(v) {
       for (let i = 0; i < prims.length; i++) {
         const p = prims.get(i);
         if (p && typeof Cesium !== 'undefined' && p instanceof Cesium.Cesium3DTileset) {
-          if (typeof p.maximumScreenSpaceError === 'number') p.maximumScreenSpaceError = 24;
+          if (typeof p.maximumScreenSpaceError === 'number') p.maximumScreenSpaceError = 32;
           try { p.preloadWhenHidden = false; } catch (e) {}
         }
       }
@@ -394,9 +395,17 @@ function buildOverlay(wrap) {
   ov.appendChild(inner);
   (wrap || document.body).appendChild(ov);
   S.overlay = ov;
+  let iLon = 126.978, iLat = 37.5665, iAlt = 700;
+  try {
+    if (S.parcels && S.parcels.length) {
+      let sx = 0, sy = 0, c = 0;
+      for (const r of S.parcels) for (const p of r) { sx += p[0]; sy += p[1]; c++; }
+      if (c) { iLon = sx / c; iLat = sy / c; iAlt = 350; }
+    }
+  } catch (e) {}
   const options = {
     mapId: 'tj3d-inline',
-    initPosition: new window.vw.CameraPosition(new window.vw.CoordZ(126.978, 37.5665, 700), new window.vw.Direction(0, -55, 0)),
+    initPosition: new window.vw.CameraPosition(new window.vw.CoordZ(iLon, iLat, iAlt), new window.vw.Direction(0, -55, 0)),
     logo: true, navigation: false
   };
   window.vw.ws3dInitCallBack = function () {
