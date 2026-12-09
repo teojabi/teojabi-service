@@ -24,10 +24,9 @@ function optimizeViewer(v) {
   if (!v) return;
   try {
     const sc = v.scene;
-    try { if (typeof v.resolutionScale === 'number') v.resolutionScale = 0.72; } catch (e) {}
-    try { if ('resolutionScale' in sc) sc.resolutionScale = 0.72; } catch (e) {}
+    try { if (typeof v.resolutionScale === 'number') v.resolutionScale = 0.9; } catch (e) {}
+    try { if ('resolutionScale' in sc) sc.resolutionScale = 0.9; } catch (e) {}
     try { sc.globe.maximumScreenSpaceError = 8; } catch (e) {}
-    try { sc.requestRenderMode = true; sc.maximumRenderTimeChange = Infinity; } catch (e) {}
     try { sc.globe.enableLighting = false; } catch (e) {}
     try { sc.globe.showGroundAtmosphere = false; } catch (e) {}
     try { sc.fog.enabled = false; } catch (e) {}
@@ -373,20 +372,21 @@ function hideSelectedBuilding() {
 
 function hideLabels(v) {
   if (!v || typeof Cesium === 'undefined') return;
-  let changed = false;
-  try {
-    const prims = v.scene.primitives;
-    for (let i = 0; i < prims.length; i++) {
-      const p = prims.get(i);
-      if (p instanceof Cesium.LabelCollection || p instanceof Cesium.BillboardCollection) { if (p.show) { p.show = false; changed = true; } }
-    }
-  } catch (e) {}
-  if (changed) { try { v.scene.requestRender(); } catch (e) {} }
+  const ch = { v: false };
+  function walk(p) {
+    if (!p) return;
+    try {
+      if (p instanceof Cesium.LabelCollection || p instanceof Cesium.BillboardCollection) { if (p.show) { p.show = false; ch.v = true; } return; }
+      if (p instanceof Cesium.PrimitiveCollection) { const n = p.length; for (let i = 0; i < n; i++) walk(p.get(i)); }
+    } catch (e) {}
+  }
+  try { const prims = v.scene.primitives; for (let i = 0; i < prims.length; i++) walk(prims.get(i)); } catch (e) {}
+  if (ch.v) { try { v.scene.requestRender(); } catch (e) {} }
 }
 
 function buildOverlay(wrap) {
   const ov = document.createElement('div');
-  ov.style.cssText = 'position:absolute;inset:0;z-index:20;background:#eef2f8;filter:saturate(0.62) brightness(1.03) contrast(1.02)';
+  ov.style.cssText = 'position:absolute;inset:0;z-index:20;background:#eef2f8';
   if (wrap && getComputedStyle(wrap).position === 'static') wrap.style.position = 'relative';
   const inner = document.createElement('div');
   inner.id = 'tj3d-inline';
@@ -404,7 +404,7 @@ function buildOverlay(wrap) {
     S.inited = true;
     optimizeViewer(S.viewer);
     hideLabels(S.viewer);
-    if (!window.__tjHideLabelsTimer) { window.__tjHideLabelsTimer = setInterval(function () { try { hideLabels(S.viewer); } catch (e) {} }, 1500); }
+    if (!window.__tjHideLabelsTimer) { window.__tjHideLabelsTimer = setInterval(function () { try { hideLabels(S.viewer); } catch (e) {} }, 3000); }
     setTimeout(function () { try { optimizeViewer(S.viewer); } catch (e) {} }, 1200);
     setTimeout(function () { try { optimizeViewer(S.viewer); } catch (e) {} }, 3500);
     drawAll(true);
