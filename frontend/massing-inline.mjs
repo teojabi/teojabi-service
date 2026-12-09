@@ -24,8 +24,20 @@ function optimizeViewer(v) {
   if (!v) return;
   try {
     const sc = v.scene;
-    try { if (typeof v.resolutionScale === 'number') v.resolutionScale = 0.85; } catch (e) {}
-    try { if ('resolutionScale' in sc) sc.resolutionScale = 0.85; } catch (e) {}
+    try { if (typeof v.resolutionScale === 'number') v.resolutionScale = 0.72; } catch (e) {}
+    try { if ('resolutionScale' in sc) sc.resolutionScale = 0.72; } catch (e) {}
+    try { sc.globe.maximumScreenSpaceError = 8; } catch (e) {}
+    try { sc.requestRenderMode = true; sc.maximumRenderTimeChange = Infinity; } catch (e) {}
+    try {
+      if (!sc.__tjGrade && typeof Cesium !== 'undefined' && Cesium.PostProcessStage) {
+        sc.__tjGrade = new Cesium.PostProcessStage({
+          name: 'tjGrade',
+          fragmentShader: 'uniform sampler2D colorTexture; in vec2 v_textureCoordinates; uniform float desat; uniform float exposure; uniform float gamma; void main(){ vec4 c = texture(colorTexture, v_textureCoordinates); float l = dot(c.rgb, vec3(0.299,0.587,0.114)); c.rgb = mix(c.rgb, vec3(l), desat); c.rgb *= exposure; c.rgb = pow(max(c.rgb, vec3(0.0)), vec3(gamma)); out_FragColor = c; }',
+          uniforms: { desat: 0.4, exposure: 1.0, gamma: 1.05 }
+        });
+        sc.postProcessStages.add(sc.__tjGrade);
+      }
+    } catch (e) {}
     try { sc.globe.enableLighting = false; } catch (e) {}
     try { sc.globe.showGroundAtmosphere = false; } catch (e) {}
     try { sc.fog.enabled = false; } catch (e) {}
@@ -335,6 +347,7 @@ export function setExisting(hide) {
 function restoreFeatures() {
   for (const f of S.hiddenFeatures) { try { f.show = true; } catch (e) {} }
   S.hiddenFeatures = [];
+  try { if (S.viewer) S.viewer.scene.requestRender(); } catch (e) {}
 }
 
 function hideSelectedBuilding() {
@@ -365,6 +378,7 @@ function hideSelectedBuilding() {
   }
   for (const pair of saved) { try { pair[0].show = pair[1]; } catch (e) {} }
   for (const f of found) { try { f.show = false; S.hiddenFeatures.push(f); } catch (e) {} }
+  try { v.scene.requestRender(); } catch (e) {}
 }
 
 function buildOverlay(wrap) {
@@ -433,6 +447,7 @@ function drawAll(fly) {
     S.drawn.push(v.entities.add({ polygon: { hierarchy: Cesium.Cartesian3.fromDegreesArray(flat(foot)), height: mbase, extrudedHeight: mbase + h, material: Cesium.Color.fromCssColorString(massCol).withAlpha(0.72) } }));
     S.drawn.push(v.entities.add({ polyline: { positions: closedHeights(foot, mbase + h), width: 2, material: Cesium.Color.fromCssColorString(edgeCol) } }));
   }
+  try { v.scene.requestRender(); } catch (e) {}
   if (fly !== false && S.parcels.length) {
     let mnx = 1e9, mny = 1e9, mxx = -1e9, mxy = -1e9;
     for (const ring of S.parcels) { for (const p of ring) { if (p[0] < mnx) mnx = p[0]; if (p[0] > mxx) mxx = p[0]; if (p[1] < mny) mny = p[1]; if (p[1] > mxy) mxy = p[1]; } }
