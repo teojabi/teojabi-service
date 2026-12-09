@@ -18,7 +18,7 @@ function loadSDK() {
   return sdkPromise;
 }
 
-const S = { inited: false, overlay: null, map: null, viewer: null, parcels: [], opts: {}, drawn: [], hideSel: false, hiddenFeatures: [], _hidT: null };
+const S = { inited: false, overlay: null, map: null, viewer: null, parcels: [], opts: {}, drawn: [], hideSel: false, hiddenFeatures: [], _hidT: null, massFoot: null, massH: null, massCanvas: null, massWrap: null };
 
 function optimizeViewer(v) {
   if (!v) return;
@@ -323,7 +323,7 @@ export function update(parcels, opts) {
   if (S.hideSel) { clearTimeout(S._hidT); S._hidT = setTimeout(hideSelectedBuilding, 1400); }
 }
 
-export function unmount() { if (S.overlay) S.overlay.style.display = 'none'; }
+export function unmount() { if (S.overlay) S.overlay.style.display = 'none'; S.massFoot = null; try { if (S.massCanvas) { const c = S.massCanvas.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, S.massCanvas.width, S.massCanvas.height); } } catch (e) {} }
 
 export function setExisting(hide) {
   S.hideSel = hide !== false;
@@ -407,6 +407,51 @@ function hideLabels(v) {
   if (ch.v) { try { v.scene.requestRender(); } catch (e) {} }
 }
 
+function drawMass2D() {
+  const v = S.viewer, mc = S.massCanvas, wrap = S.massWrap;
+  if (!v || !mc || !wrap || typeof Cesium === 'undefined') return;
+  const w = wrap.clientWidth || 0, hgt = wrap.clientHeight || 0;
+  if (!w || !hgt) return;
+  const dpr = window.devicePixelRatio || 1;
+  if (mc.width !== Math.round(w * dpr) || mc.height !== Math.round(hgt * dpr)) { mc.width = Math.round(w * dpr); mc.height = Math.round(hgt * dpr); }
+  const ctx = mc.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, hgt);
+  if (!S.overlay || S.overlay.style.display === 'none') return;
+  const foot = S.massFoot, mh = S.massH;
+  if (!foot || foot.length < 3 || !mh) return;
+  const scene = v.scene;
+  const proj = function (p, z) {
+    try { return Cesium.SceneTransforms.wgs84ToWindowCoordinates(scene, Cesium.Cartesian3.fromDegrees(p[0], p[1], z)); } catch (e) { return null; }
+  };
+  const tops = [], bots = [];
+  for (const p of foot) {
+    const t = proj(p, mh.base + mh.h), b = proj(p, mh.base);
+    if (!t || !b) return;
+    tops.push(t); bots.push(b);
+  }
+  for (let i = 0; i < foot.length; i++) {
+    const j = (i + 1) % foot.length;
+    ctx.beginPath();
+    ctx.moveTo(bots[i].x, bots[i].y); ctx.lineTo(bots[j].x, bots[j].y); ctx.lineTo(tops[j].x, tops[j].y); ctx.lineTo(tops[i].x, tops[i].y);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(37,99,235,0.72)';
+    ctx.fill();
+  }
+  ctx.beginPath();
+  ctx.moveTo(tops[0].x, tops[0].y);
+  for (let i = 1; i < tops.length; i++) ctx.lineTo(tops[i].x, tops[i].y);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(59,130,246,0.95)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(30,58,138,0.95)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(30,58,138,0.6)';
+  ctx.lineWidth = 1.5;
+  for (let i = 0; i < foot.length; i++) { ctx.beginPath(); ctx.moveTo(bots[i].x, bots[i].y); ctx.lineTo(tops[i].x, tops[i].y); ctx.stroke(); }
+}
+
 function buildOverlay(wrap) {
   const ov = document.createElement('div');
   ov.style.cssText = 'position:absolute;inset:0;z-index:20;background:#eef2f8;filter:saturate(0.5) contrast(0.82) brightness(1.06)';
@@ -417,6 +462,11 @@ function buildOverlay(wrap) {
   ov.appendChild(inner);
   (wrap || document.body).appendChild(ov);
   S.overlay = ov;
+  const mc = document.createElement('canvas');
+  mc.style.cssText = 'position:absolute;inset:0;z-index:25;pointer-events:none';
+  (wrap || document.body).appendChild(mc);
+  S.massCanvas = mc;
+  S.massWrap = (wrap || document.body);
   let iLon = 126.978, iLat = 37.5665, iAlt = 700;
   try {
     if (S.parcels && S.parcels.length) {
@@ -437,6 +487,7 @@ function buildOverlay(wrap) {
     hideLabels(S.viewer);
     if (!window.__tjHideLabelsTimer) { window.__tjHideLabelsTimer = setInterval(function () { try { hideLabels(S.viewer); } catch (e) {} }, 3000); }
     try { S.viewer.scene.camera.moveEnd.addEventListener(function () { if (S.hideSel) { setTimeout(function () { try { hideSelectedBuilding(); } catch (e) {} }, 250); } }); } catch (e) {}
+    try { S.viewer.scene.postRender.addEventListener(function () { try { drawMass2D(); } catch (e) {} }); } catch (e) {}
     setTimeout(function () { try { optimizeViewer(S.viewer); } catch (e) {} }, 1200);
     setTimeout(function () { try { optimizeViewer(S.viewer); } catch (e) {} }, 3500);
     drawAll(true);
@@ -475,15 +526,12 @@ function drawAll(fly) {
   let mbase = 0;
   try { const gh = v.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(cxg, cyg)); if (gh != null && isFinite(gh)) mbase = gh; } catch (e) {}
   mbase += 0.4;
-  const massCol = '#2f6bff', edgeCol = '#1e3a8a';
   const setback = Math.max(0, Number(S.opts.setback) || 0);
   const ringsAll = S.parcels.filter(r => r && r.length >= 3);
   const bf = buildFootprintFromEdges(ringsAll, S.opts.edgeSetbacks, setback, bcr, cxg, cyg);
   const foot = bf.foot;
-  if (foot) {
-    S.drawn.push(v.entities.add({ polygon: { hierarchy: Cesium.Cartesian3.fromDegreesArray(flat(foot)), height: mbase, extrudedHeight: mbase + h, material: Cesium.Color.fromCssColorString(massCol).withAlpha(0.72) } }));
-    S.drawn.push(v.entities.add({ polyline: { positions: closedHeights(foot, mbase + h), width: 2, material: Cesium.Color.fromCssColorString(edgeCol) } }));
-  }
+  S.massFoot = (foot && foot.length >= 3) ? foot.slice() : null;
+  S.massH = { base: mbase, h: h };
   try { v.scene.requestRender(); } catch (e) {}
   if (fly !== false && S.parcels.length) {
     let mnx = 1e9, mny = 1e9, mxx = -1e9, mxy = -1e9;
