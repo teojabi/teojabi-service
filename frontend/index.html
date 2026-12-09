@@ -3,6 +3,7 @@
 <head>
   <script>document.documentElement.className+=' js';</script>
   <meta charset="utf-8">
+  <script type="text/javascript" src="https://map.vworld.kr/js/webglMapInit.js.do?version=3.0&apiKey=5DC81489-6568-473C-BB3D-3D2C651F18DD&domain=https%3A%2F%2Fteojabi.com"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#F7F8FA">
   <script>(()=>{const key='teojabi.theme.v1';let mode='light';try{if(localStorage.getItem(key)==='dark')mode='dark';}catch{}const apply=()=>{document.documentElement.dataset.theme=mode;document.querySelector('meta[name="theme-color"]')?.setAttribute('content',mode==='dark'?'#080F21':'#F7F8FA');const button=document.querySelector('#theme-toggle');if(button){button.textContent=mode==='dark'?'☀':'☾';button.setAttribute('aria-pressed',String(mode==='dark'));button.setAttribute('aria-label',mode==='dark'?'라이트 모드로 전환':'다크 모드로 전환');button.title=button.getAttribute('aria-label');}window.dispatchEvent(new CustomEvent('teojabi-theme',{detail:mode}));};apply();document.addEventListener('DOMContentLoaded',()=>{apply();document.querySelector('#theme-toggle')?.addEventListener('click',()=>{mode=mode==='dark'?'light':'dark';try{localStorage.setItem(key,mode);}catch{}apply();});});window.addEventListener('storage',event=>{if(event.key===key){mode=event.newValue==='dark'?'dark':'light';apply();}});})();</script>

@@ -1,6 +1,6 @@
 // massing-inline.mjs — 신축검토(site-view) 안에서 3D 지도를 '뷰 모드'로 띄우는 모듈 (P0)
-//   VWorld SDK는 최초 mount 시 lazy 로드. 선택 필지 ring(들)을 받아 3D로 그림.
-const SDK_URL = 'https://map.vworld.kr/js/webglMapInit.js.do?version=3.0&apiKey=5DC81489-6568-473C-BB3D-3D2C651F18DD&domain=https%3A%2F%2Fteojabi.com';
+//   VWorld SDK는 신축검토 HTML <head>에 정적으로 포함돼 있어야 함(document.write 때문에 동적 주입 불가).
+//   window.vw/ws3d가 준비될 때까지 기다렸다가 3D를 띄운다.
 const FLOOR_H = 3.3;
 
 let sdkPromise = null;
@@ -8,20 +8,12 @@ function loadSDK() {
   if (window.vw && window.ws3d) return Promise.resolve();
   if (sdkPromise) return sdkPromise;
   sdkPromise = new Promise((resolve, reject) => {
-    if (window.vw) { resolve(); return; }
-    const s = document.createElement('script');
-    s.type = 'text/javascript';
-    s.src = SDK_URL;
-    s.onload = () => {
-      let n = 0;
-      const t = setInterval(() => {
-        n += 1;
-        if (window.vw) { clearInterval(t); resolve(); }
-        else if (n > 100) { clearInterval(t); reject(new Error('sdk not ready')); }
-      }, 50);
-    };
-    s.onerror = () => reject(new Error('sdk load error'));
-    document.head.appendChild(s);
+    let n = 0;
+    const t = setInterval(() => {
+      n += 1;
+      if (window.vw && window.ws3d) { clearInterval(t); resolve(); }
+      else if (n > 140) { clearInterval(t); reject(new Error('VWorld SDK 없음 (신축검토 HTML <head>에 SDK 필요)')); }
+    }, 50);
   });
   sdkPromise.catch(() => { sdkPromise = null; });
   return sdkPromise;
