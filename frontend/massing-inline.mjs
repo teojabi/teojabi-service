@@ -178,6 +178,34 @@ export function buildFootprint(rings, bcr, setback, cxg, cyg) {
   return corners;
 }
 
+function rdpOpen(points, eps) {
+  if (points.length < 3) return points;
+  let maxD = -1, idx = 0;
+  const a = points[0], b = points[points.length - 1];
+  for (let i = 1; i < points.length - 1; i++) {
+    const dx = b[0] - a[0], dy = b[1] - a[1]; const l2 = dx * dx + dy * dy;
+    let t = l2 ? ((points[i][0] - a[0]) * dx + (points[i][1] - a[1]) * dy) / l2 : 0;
+    if (t < 0) t = 0; else if (t > 1) t = 1;
+    const d = Math.hypot(points[i][0] - (a[0] + t * dx), points[i][1] - (a[1] + t * dy));
+    if (d > maxD) { maxD = d; idx = i; }
+  }
+  if (maxD > eps) {
+    const left = rdpOpen(points.slice(0, idx + 1), eps);
+    const right = rdpOpen(points.slice(idx), eps);
+    return left.slice(0, -1).concat(right);
+  }
+  return [a, b];
+}
+function simplifyClosed(points, eps) {
+  const n = points.length;
+  if (n < 4) return points;
+  let far = 1, fd = -1;
+  for (let i = 1; i < n; i++) { const dx = points[i][0] - points[0][0], dy = points[i][1] - points[0][1]; const d = dx * dx + dy * dy; if (d > fd) { fd = d; far = i; } }
+  const c1 = rdpOpen(points.slice(0, far + 1), eps);
+  const c2 = rdpOpen(points.slice(far).concat([points[0]]), eps);
+  const out = c1.slice(0, -1).concat(c2.slice(0, -1));
+  return out.length >= 3 ? out : points;
+}
 export function mergeOutline(rings) {
   const rs = (rings || []).filter(r => r && r.length >= 3);
   if (!rs.length) return null;
@@ -193,6 +221,13 @@ export function mergeOutline(rings) {
     if (a > ba) { ba = a; best = arr; }
   }
   if (!best) { const r = rs[0].slice(); if (r.length > 1 && r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1]) r.pop(); return r.length >= 3 ? r : null; }
+  if (best) {
+    let cx = 0, cy = 0; for (const p of best) { cx += p[0]; cy += p[1]; } cx /= best.length; cy /= best.length;
+    const mLat = 111320, mLng = 111320 * Math.cos(cy * Math.PI / 180);
+    const pm = best.map(p => [(p[0] - cx) * mLng, (p[1] - cy) * mLat]);
+    const sm = simplifyClosed(pm, 0.6);
+    if (sm.length >= 3) best = sm.map(q => [cx + q[0] / mLng, cy + q[1] / mLat]);
+  }
   return best;
 }
 

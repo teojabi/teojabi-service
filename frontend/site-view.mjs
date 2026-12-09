@@ -259,8 +259,8 @@ try{
       n=await loadNaverMaps();if(disposed)return;
       map=new n.Map($('.site-map'),{center:new n.LatLng(37.5665,126.978),zoom:17,minZoom:12,maxZoom:21,zoomControl:false,scaleControl:true,mapDataControl:true});
       let parcelClickedAt=0;
-      listeners.push(n.Event.addListener(map.data,'click',e=>{parcelClickedAt=Date.now();++version;toggle(String(e.feature.getProperty('pnu')));}));
-      listeners.push(n.Event.addListener(map,'click',e=>{if(restoring||Date.now()-parcelClickedAt<200)return;const point={lat:e.coord.lat(),lng:e.coord.lng()};search(point,{fit:false,clickPoint:point});}));
+      listeners.push(n.Event.addListener(map.data,'click',e=>{if(window.__tjArchLineOpen)return;parcelClickedAt=Date.now();++version;toggle(String(e.feature.getProperty('pnu')));}));
+      listeners.push(n.Event.addListener(map,'click',e=>{if(window.__tjArchLineOpen)return;if(restoring||Date.now()-parcelClickedAt<200)return;const point={lat:e.coord.lat(),lng:e.coord.lng()};search(point,{fit:false,clickPoint:point});}));
       observer=new ResizeObserver(refreshMapSize);observer.observe($('.site-map'));
       requestAnimationFrame(refreshMapSize);
       setTimeout(refreshMapSize,240);
