@@ -409,7 +409,7 @@ function hideLabels(v) {
 
 function buildOverlay(wrap) {
   const ov = document.createElement('div');
-  ov.style.cssText = 'position:absolute;inset:0;z-index:20;background:#eef2f8';
+  ov.style.cssText = 'position:absolute;inset:0;z-index:20;background:#eef2f8;filter:saturate(0.5) contrast(0.82) brightness(1.06)';
   if (wrap && getComputedStyle(wrap).position === 'static') wrap.style.position = 'relative';
   const inner = document.createElement('div');
   inner.id = 'tj3d-inline';
