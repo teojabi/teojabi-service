@@ -62,6 +62,7 @@ function buildOverlay(wrap) {
     try { S.viewer = window.ws3d.viewer; } catch (e) {}
     S.inited = true;
     drawAll(true);
+    setTimeout(function () { try { drawAll(true); } catch (e) {} }, 900);
   };
   try {
     S.map = new window.vw.Map();
