@@ -57,7 +57,7 @@ try{
     const sync=()=>{let allowedFar=Number(draft.fields.far)||Number((document.getElementById('site-far')||{}).value)||250;let allowedBcr=Number(draft.fields.bcr)||60;try{var ccard=document.querySelector('.site-context-card');if(ccard){var t3=ccard.textContent||'';var mf2=t3.match(/용적률\s*(?:일반기준|기준|허용)?\s*[:：]?\s*(\d{2,4})\s*%/);if(mf2){var vv=Number(mf2[1]);if(vv>=50&&vv<=2000)allowedFar=vv;}var mb2=t3.match(/건폐율\s*(?:일반기준|기준)?\s*[:：]?\s*(\d{1,3})\s*%/);if(mb2){var bb=Number(mb2[1]);if(bb>=5&&bb<=100)allowedBcr=bb;}}}catch(e){}var sig='';try{sig=[...selected.values()].map(f=>f.id).sort().join(',');}catch(e){}sig+='|'+allowedFar+'|'+allowedBcr;if(window.__tj3dSig!==sig){window.__tj3dSig=sig;bcrEl.value=String(Math.max(10,Math.min(80,Math.round(allowedBcr))));flEl.value=String(Math.max(1,Math.floor(allowedFar/Math.max(Number(bcrEl.value)||60,1))));}const bcr=Number(bcrEl.value);let fl=Number(flEl.value);const allowedFl=Math.max(1,Math.floor(allowedFar/Math.max(bcr,1)));const sMax=Math.min(200,Math.max(Math.ceil(allowedFl*2),allowedFl+5,2));flEl.max=String(sMax);if(fl>sMax){fl=sMax;flEl.value=String(fl);}const over=fl>allowedFl;const far=Math.round(bcr*fl);const site=selArea();const foot=Math.round(site*bcr/100),total=foot*fl;
       p.querySelector('#tj-bcr-v').textContent=bcr+'%';var flv=p.querySelector('#tj-fl-v');flv.textContent=fl+'층';flv.style.color=over?'#b91c1c':'';var wEl=p.querySelector('#tj-warn');if(wEl){if(over){wEl.style.display='block';wEl.textContent='⚠ 허용 '+allowedFl+'층 초과 — 인센티브·심의 필요';}else{wEl.style.display='none';}}
       p.querySelector('#tj-metrics').innerHTML='<div class="tj-mass">새 건물: <b>'+fl+'층</b> · 높이 '+Math.round(fl*3.3)+'m · 연면적 약 '+total.toLocaleString()+'㎡</div><div class="tj-hint2">허용 '+allowedFl+'층 · 최대 '+sMax+'층까지</div><div class="tj-farline">건폐율 '+bcr+'% · 용적률 <b>'+far+'%</b> / 허용 '+Math.round(allowedFar)+'%</div><div class="tj-kv"><span>대지면적</span><b>'+site.toLocaleString()+'㎡</b></div><div class="tj-kv"><span>건축면적</span><b>'+foot.toLocaleString()+'㎡</b></div><div class="tj-kv"><span>연면적</span><b>'+total.toLocaleString()+'㎡</b></div><div class="tj-kv"><span>건폐율</span><b>'+bcr+'%</b></div><div class="tj-kv"><span>용적률</span><b>'+far+'% / 허용 '+Math.round(allowedFar)+'%</b></div>';
-      window.__tj3dSlider={bcr:bcr,floors:fl,allowedFar:allowedFar,far:far};
+      window.__tj3dSlider={bcr:bcr,floors:fl,allowedFar:allowedFar,far:far,site:site,foot:foot,total:total};
       var _k=far+'|'+bcr+'|'+fl;if(window.__tj3dLast!==_k){window.__tj3dLast=_k;if(window.__tj3d&&window.__tj3d.on&&window.__tj3d.update)window.__tj3d.update({far:far,bcr:bcr,floors:fl,allowedFar:allowedFar,height:Math.round(fl*3.3)});}
     };
     bcrEl.addEventListener('input',sync);flEl.addEventListener('input',sync);
@@ -66,6 +66,19 @@ try{
     console.log('[tj3d] card controls added');
   }
 }catch(e){console.error('[tj3d] card',e);}
+try{
+  var expBtn=$('[data-site="export"]');
+  if(expBtn){ expBtn.addEventListener('click',function(){ var rq=$('[data-site="request-architect"]'); if(rq) rq.click(); }); }
+  var reqBtn=$('[data-site="request-architect"]');
+  if(reqBtn){ reqBtn.addEventListener('click',function(){ setTimeout(function(){ try{
+    var ta=document.querySelector('dialog textarea'); if(!ta) return;
+    var sl=window.__tj3dSlider||{};
+    var unit=Number((document.getElementById('site-unitCost')||{}).value)||Number(draft.unitCost)||1000;
+    var totalM2=Number(sl.total)||0; var pyeong=totalM2/3.3058; var costMan=Math.round(pyeong*unit);
+    var line='\n--- 터잡이 3D 규모 검토 ---\n건폐율 '+sl.bcr+'% · 용적률 '+sl.far+'% / 허용 '+Math.round(sl.allowedFar)+'%\n대지 '+Number(sl.site||0).toLocaleString()+'㎡ · 건축 '+Number(sl.foot||0).toLocaleString()+'㎡ · 연면적 '+Number(totalM2).toLocaleString()+'㎡\n평당 공사비 '+unit+'만원 → 총 공사비 약 '+Math.round(costMan/10000).toLocaleString()+'억원(참고)';
+    if(ta.value.indexOf('터잡이 3D 규모 검토')<0) ta.value+=line;
+  }catch(e){} },60); }); }
+}catch(e){console.error('[tj3d] export',e);}
   $('#site-search').before($('.site-map-wrap'));
   const areaText=m2=>`${(Number(m2)*(draft.areaUnit==='pyeong'?121/400:1)).toLocaleString('ko-KR',{maximumFractionDigits:2})}${draft.areaUnit==='pyeong'?'평':'㎡'}`;
   const estimate=()=>constructionEstimate(draft.fields,draft.unitCost);
