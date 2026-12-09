@@ -86,14 +86,16 @@ function drawAll(fly) {
     const parcelPoly = v.entities.add({ polygon: { hierarchy: Cesium.Cartesian3.fromDegreesArray(f), material: Cesium.Color.fromCssColorString('#3b82f6').withAlpha(0.16), classificationType: Cesium.ClassificationType.TERRAIN } });
     S.drawn.push(parcelPoly); if (!focus) focus = parcelPoly;
     const foot = scaleRing(ring, Math.sqrt(bcr / 100));
-    let floors = Math.max(1, Math.floor(far / Math.max(bcr, 1)));
-    if (hlim) floors = Math.min(floors, Math.floor(hlim / FLOOR_H));
+    const floors = Math.max(1, Number(S.opts.floors) || Math.floor(far / Math.max(bcr, 1)));
     const h = floors * FLOOR_H;
+    const over = (S.opts.allowedFar != null) ? (bcr * floors > S.opts.allowedFar + 0.5) : !!S.opts.over;
+    const massCol = over ? '#ff6b57' : '#2f6bff';
+    const edgeCol = over ? '#b91c1c' : '#1e3a8a';
     const cc = centroid(ring);
     let baseH = 0;
     try { const gh = v.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(cc[0], cc[1])); if (gh != null && isFinite(gh)) baseH = gh; } catch (e) {}
-    S.drawn.push(v.entities.add({ polygon: { hierarchy: Cesium.Cartesian3.fromDegreesArray(flat(foot)), height: baseH, extrudedHeight: baseH + h, material: Cesium.Color.fromCssColorString('#2f6bff').withAlpha(0.72) } }));
-    S.drawn.push(v.entities.add({ polyline: { positions: closedHeights(foot, baseH + h), width: 2, material: Cesium.Color.fromCssColorString('#1e3a8a') } }));
+    S.drawn.push(v.entities.add({ polygon: { hierarchy: Cesium.Cartesian3.fromDegreesArray(flat(foot)), height: baseH, extrudedHeight: baseH + h, material: Cesium.Color.fromCssColorString(massCol).withAlpha(0.72) } }));
+    S.drawn.push(v.entities.add({ polyline: { positions: closedHeights(foot, baseH + h), width: 2, material: Cesium.Color.fromCssColorString(edgeCol) } }));
   }
   if (fly !== false && S.parcels.length) {
     let mnx = 1e9, mny = 1e9, mxx = -1e9, mxy = -1e9;
@@ -101,8 +103,8 @@ function drawAll(fly) {
     const clat = (mny + mxy) / 2, clon = (mnx + mxx) / 2;
     const spanM = Math.max((mxx - mnx) * 111000 * Math.cos(clat * Math.PI / 180), (mxy - mny) * 111000, 25);
     let baseH = 0; try { const gh = v.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(clon, clat)); if (gh != null && isFinite(gh)) baseH = gh; } catch (e) {}
-    const D = Math.max(45, Math.min(600, spanM * 0.9 + 20));
-    const pitchDeg = 55;
+    const D = Math.max(35, Math.min(600, spanM * 0.6 + 15));
+    const pitchDeg = 58;
     const H = D * Math.tan(pitchDeg * Math.PI / 180);
     const dLat = D / 111000;
     try { v.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(clon, clat - dLat, baseH + H), orientation: { heading: 0, pitch: Cesium.Math.toRadians(-pitchDeg), roll: 0 }, duration: 1.2 }); } catch (e) {}
