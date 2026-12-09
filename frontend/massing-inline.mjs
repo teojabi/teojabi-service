@@ -62,7 +62,8 @@ function buildOverlay(wrap) {
     try { S.viewer = window.ws3d.viewer; } catch (e) {}
     S.inited = true;
     drawAll(true);
-    setTimeout(function () { try { drawAll(true); } catch (e) {} }, 900);
+    setTimeout(function () { try { drawAll(true); } catch (e) {} }, 700);
+    [1500, 3000, 5000].forEach(function (t) { setTimeout(function () { try { drawAll(false); } catch (e) {} }, t); });
   };
   try {
     S.map = new window.vw.Map();
@@ -95,6 +96,7 @@ function drawAll(fly) {
     const cc = centroid(ring);
     let baseH = 0;
     try { const gh = v.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(cc[0], cc[1])); if (gh != null && isFinite(gh)) baseH = gh; } catch (e) {}
+    baseH += 0.4;
     S.drawn.push(v.entities.add({ polygon: { hierarchy: Cesium.Cartesian3.fromDegreesArray(flat(foot)), height: baseH, extrudedHeight: baseH + h, material: Cesium.Color.fromCssColorString(massCol).withAlpha(0.72) } }));
     S.drawn.push(v.entities.add({ polyline: { positions: closedHeights(foot, baseH + h), width: 2, material: Cesium.Color.fromCssColorString(edgeCol) } }));
   }
