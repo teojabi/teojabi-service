@@ -36,6 +36,15 @@ export function setupArchLine(opt) {
 
   function N() { return opt.getNaver && opt.getNaver(); }
   function M() { return opt.getMap && opt.getMap(); }
+  function getEl() {
+    try {
+      const Mp = M(); if (!Mp) return null;
+      if (typeof Mp.getElement === 'function') return Mp.getElement();
+      if (typeof Mp.getDiv === 'function') return Mp.getDiv();
+      if (Mp.rendering && typeof Mp.rendering.getElement === 'function') return Mp.rendering.getElement();
+    } catch (e) {}
+    return null;
+  }
   function clear(arr) { for (const p of arr) { try { p.setMap(null); } catch (e) {} } arr.length = 0; }
   function clearAll() { clear(edgePolys); clear(refPolys); clear(prevPolys); }
 
@@ -128,15 +137,20 @@ export function setupArchLine(opt) {
   }
 
   function applyCursor(state) {
-    if (!mapEl) { try { mapEl = M() && M().getDiv(); } catch (e) {} }
+    if (!mapEl) { mapEl = getEl(); }
     if (!mapEl) return;
     mapEl.classList.add('tj-arch-editing');
     if (state === 'pencil') mapEl.classList.add('tj-pencil'); else mapEl.classList.remove('tj-pencil');
+    const val = state === 'pencil' ? 'crosshair' : 'default';
+    try { mapEl.style.setProperty('cursor', val, 'important'); } catch (e) {}
+    try { const kids = mapEl.querySelectorAll('*'); for (let i = 0; i < kids.length; i++) kids[i].style.setProperty('cursor', val, 'important'); } catch (e) {}
   }
   function restoreCursor() {
     if (!mapEl) return;
     mapEl.classList.remove('tj-arch-editing');
     mapEl.classList.remove('tj-pencil');
+    try { mapEl.style.removeProperty('cursor'); } catch (e) {}
+    try { const kids = mapEl.querySelectorAll('*'); for (let i = 0; i < kids.length; i++) kids[i].style.removeProperty('cursor'); } catch (e) {}
   }
 
   function bind() {
@@ -144,7 +158,7 @@ export function setupArchLine(opt) {
     const Ns = N(), Mp = M();
     if (!Ns || !Mp) return;
     bound = true;
-    try { mapEl = Mp.getDiv(); } catch (e) {}
+    mapEl = getEl();
     try { if (Mp.data && Mp.data.setClickable) { dataClickable = true; Mp.data.setClickable(false); } } catch (e) {}
     Ns.Event.addListener(Mp, 'click', function (e) {
       if (!open) return;
