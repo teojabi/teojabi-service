@@ -21,7 +21,23 @@ export function mountSiteReview(root,{draft,onBack}) {
   // 각 단을 독립 열로 묶어 한쪽이 커져도 다른 쪽 카드가 함께 늘어나지 않게 한다.
   (()=>{const layout=$('.site-layout'),picker=$('.site-picker'),input=$('.site-input-card');if(!layout||!picker||!input)return;const primary=document.createElement('div');primary.className='site-col site-col-primary';const aside=document.createElement('div');aside.className='site-col site-col-aside';layout.insertBefore(primary,picker);primary.append(picker);layout.append(aside);aside.append(input);})();
   const clearSummary=()=>{$('.site-input-summary').hidden=true;$('.site-input-error').textContent='';};
-try{const streetBtn=$('[data-site="street"]')||$('.site-map-wrap');if(streetBtn){const b=document.createElement('button');b.type='button';b.className='primary site-3d-button';b.textContent='3D 뷰';b.setAttribute('data-site','view3d');streetBtn.insertAdjacentElement('afterend',b);console.log('[tj3d] 3D button added');const ringOf=f=>{try{const g=f.geometry;const rings=g.type==='MultiPolygon'?g.coordinates.map(p=>p[0]):[g.coordinates[0]];let best=null,ba=0;for(const r of rings){let a=0;for(let i=0;i<r.length;i++){const x1=r[i][0],y1=r[i][1],x2=r[(i+1)%r.length][0],y2=r[(i+1)%r.length][1];a+=x1*y2-x2*y1;}a=Math.abs(a);if(a>ba){ba=a;best=r;}}return best;}catch(e){return null;}};let mod3d=null,on3d=false;b.addEventListener('click',async()=>{const list=[...selected.values()];if(!list.length){alert('필지를 먼저 선택하세요.');return;}const parcels=list.map(ringOf).filter(Boolean);const f=Number(draft&&draft.fields&&draft.fields.far)||250;const bc=Number(draft&&draft.fields&&draft.fields.bcr)||60;const hh=Number(draft&&draft.fields&&draft.fields.height)||0;try{if(!mod3d)mod3d=await import('./massing-inline.mjs');const wrap=$('.site-map-wrap');if(wrap&&getComputedStyle(wrap).position==='static')wrap.style.position='relative';if(!on3d){await mod3d.mount(wrap,parcels,{far:f,bcr:bc,height:hh});on3d=true;b.textContent='2D 지도';}else{mod3d.unmount();on3d=false;b.textContent='3D 뷰';}}catch(e){alert('3D 뷰를 불러오지 못했습니다.');console.error(e);}});}}catch(e){}
+try{
+  if(!document.getElementById('tj3d-style')){var st=document.createElement('style');st.id='tj3d-style';st.textContent='.site-layout{display:block!important;max-width:none!important}.site-col-primary,.site-col-aside{display:block!important;width:100%!important;max-width:none!important}.site-picker,.site-map-wrap{width:100%!important;max-width:none!important}.site-map{height:62vh!important;min-height:420px}.tj-2d3d{display:flex;gap:6px;margin:0 0 8px;position:relative;z-index:70}.tj-2d3d button{padding:7px 14px;border:1px solid #e3e8ef;background:#fff;border-radius:8px;font:600 13px "Malgun Gothic",sans-serif;color:#64748b;cursor:pointer}.tj-2d3d button.active{background:#2563eb;border-color:#2563eb;color:#fff}';document.head.appendChild(st);}
+  const wrap3d=$('.site-map-wrap');
+  const ringOf=f=>{try{const g=f.geometry;const rings=g.type==='MultiPolygon'?g.coordinates.map(p=>p[0]):[g.coordinates[0]];let best=null,ba=0;for(const r of rings){let a=0;for(let i=0;i<r.length;i++){const x1=r[i][0],y1=r[i][1],x2=r[(i+1)%r.length][0],y2=r[(i+1)%r.length][1];a+=x1*y2-x2*y1;}a=Math.abs(a);if(a>ba){ba=a;best=r;}}return best;}catch(e){return null;}};
+  if(wrap3d&&!wrap3d.querySelector('.tj-2d3d')){
+    const bar=document.createElement('div');bar.className='tj-2d3d';
+    const b2=document.createElement('button');b2.type='button';b2.textContent='2D 지도';b2.className='active';
+    const b3=document.createElement('button');b3.type='button';b3.textContent='3D 뷰';
+    bar.appendChild(b2);bar.appendChild(b3);wrap3d.insertBefore(bar,wrap3d.firstChild);
+    let mod3d=null,on3d=false;
+    const setMode=three=>{on3d=three;b2.classList.toggle('active',!three);b3.classList.toggle('active',three);};
+    b2.addEventListener('click',()=>{if(mod3d)mod3d.unmount();setMode(false);});
+    b3.addEventListener('click',async()=>{const list=[...selected.values()];if(!list.length){alert('필지를 먼저 선택하세요.');return;}const parcels=list.map(ringOf).filter(Boolean);const f=Number(draft&&draft.fields&&draft.fields.far)||250;const bc=Number(draft&&draft.fields&&draft.fields.bcr)||60;const hh=Number(draft&&draft.fields&&draft.fields.height)||0;try{if(!mod3d)mod3d=await import('./massing-inline.mjs');if(getComputedStyle(wrap3d).position==='static')wrap3d.style.position='relative';await mod3d.mount(wrap3d,parcels,{far:f,bcr:bc,height:hh});setMode(true);}catch(e){alert('3D 뷰를 불러오지 못했습니다.');console.error(e);}});
+    console.log('[tj3d] toggle added');
+  }
+  setTimeout(function(){try{window.dispatchEvent(new Event('resize'));}catch(e){}},120);
+}catch(e){console.error('[tj3d] init',e);}
   $('#site-search').before($('.site-map-wrap'));
   const areaText=m2=>`${(Number(m2)*(draft.areaUnit==='pyeong'?121/400:1)).toLocaleString('ko-KR',{maximumFractionDigits:2})}${draft.areaUnit==='pyeong'?'평':'㎡'}`;
   const estimate=()=>constructionEstimate(draft.fields,draft.unitCost);
