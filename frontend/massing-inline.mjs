@@ -96,8 +96,8 @@ function drawAll() {
     if (mnx < 1e9) {
       const clon = (mnx + mxx) / 2, clat = (mny + mxy) / 2;
       const spanM = Math.max((mxx - mnx) * 111000 * Math.cos(clat * Math.PI / 180), (mxy - mny) * 111000, 40);
-      const camH = Math.max(140, spanM * 2.0);
-      v.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(clon, clat, camH), orientation: { heading: 0, pitch: Cesium.Math.toRadians(-60), roll: 0 }, duration: 1.2 });
+      const camH = Math.max(110, spanM * 1.3);
+      v.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(clon, clat, camH), orientation: { heading: 0, pitch: Cesium.Math.toRadians(-58), roll: 0 }, duration: 1.2 });
     }
   } catch (e) {}
 }
