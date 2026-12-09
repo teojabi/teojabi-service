@@ -116,6 +116,68 @@ export function insetLoop(loop, s, cxg, cyg) {
   return out.map(q => [cxg + q[0] / mLng, cyg + q[1] / mLat]);
 }
 
+function convexHull(points) {
+  const p = points.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (p.length < 3) return p;
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower = [];
+  for (const pt of p) { while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], pt) <= 0) lower.pop(); lower.push(pt); }
+  const upper = [];
+  for (let i = p.length - 1; i >= 0; i--) { const pt = p[i]; while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], pt) <= 0) upper.pop(); upper.push(pt); }
+  lower.pop(); upper.pop();
+  return lower.concat(upper);
+}
+
+function minAreaRect(hull) {
+  let best = null;
+  for (let i = 0; i < hull.length; i++) {
+    const a = hull[i], b = hull[(i + 1) % hull.length];
+    const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    const c = Math.cos(-ang), s = Math.sin(-ang);
+    let minx = 1e18, maxx = -1e18, miny = 1e18, maxy = -1e18;
+    for (const p of hull) {
+      const x = p[0] * c - p[1] * s, y = p[0] * s + p[1] * c;
+      if (x < minx) minx = x; if (x > maxx) maxx = x;
+      if (y < miny) miny = y; if (y > maxy) maxy = y;
+    }
+    const w = maxx - minx, hh = maxy - miny, area = w * hh;
+    if (!best || area < best.area) best = { area, ang, cxr: (minx + maxx) / 2, cyr: (miny + maxy) / 2, w, h: hh };
+  }
+  const ca = Math.cos(best.ang), sa = Math.sin(best.ang);
+  return {
+    cx: best.cxr * ca - best.cyr * sa,
+    cy: best.cxr * sa + best.cyr * ca,
+    u: [ca, sa], v: [-sa, ca],
+    hw: best.w / 2, hh: best.h / 2
+  };
+}
+
+export function buildFootprint(rings, bcr, setback, cxg, cyg) {
+  const mLat = 111320, mLng = 111320 * Math.cos(cyg * Math.PI / 180);
+  const pts = [];
+  for (const r of rings) for (const p of r) pts.push([(p[0] - cxg) * mLng, (p[1] - cyg) * mLat]);
+  if (pts.length < 3) return null;
+  const hull = convexHull(pts);
+  if (hull.length < 3) return null;
+  const rect = minAreaRect(hull);
+  const b = Math.max(1, Math.min(100, Number(bcr) || 60));
+  const s = Math.max(0, Number(setback) || 0);
+  let hw = rect.hw - s, hh = rect.hh - s;
+  if (hw <= 0.3 || hh <= 0.3) { hw = Math.max(0.5, rect.hw * 0.2); hh = Math.max(0.5, rect.hh * 0.2); }
+  const siteA = rings.reduce((sum, r) => sum + ringAreaM2(r, cxg, cyg), 0);
+  const allowed = siteA * b / 100;
+  const area = 4 * hw * hh;
+  if (area > allowed && area > 0) { const k = Math.sqrt(allowed / area); hw *= k; hh *= k; }
+  const signs = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
+  const corners = [];
+  for (const sg of signs) {
+    const x = rect.cx + sg[0] * hw * rect.u[0] + sg[1] * hh * rect.v[0];
+    const y = rect.cy + sg[0] * hw * rect.u[1] + sg[1] * hh * rect.v[1];
+    corners.push([cxg + x / mLng, cyg + y / mLat]);
+  }
+  return corners;
+}
+
 export async function mount(wrap, parcels, opts) {
   S.parcels = Array.isArray(parcels) ? parcels.filter(r => r && r.length >= 3) : [];
   S.opts = Object.assign({}, opts || {});
@@ -223,39 +285,21 @@ function drawAll(fly) {
     const parcelPoly = v.entities.add({ polygon: { hierarchy: Cesium.Cartesian3.fromDegreesArray(f), material: Cesium.Color.fromCssColorString('#3b82f6').withAlpha(0.16), classificationType: Cesium.ClassificationType.TERRAIN } });
     S.drawn.push(parcelPoly); if (!focus) focus = parcelPoly;
   }
-  const scaleF = Math.sqrt(bcr / 100);
   const floors = Math.max(1, Number(S.opts.floors) || Math.floor(far / Math.max(bcr, 1)));
   const h = floors * FLOOR_H;
   let gx = 0, gy = 0, gc = 0;
   for (const ring of S.parcels) { for (const p of ring) { gx += p[0]; gy += p[1]; gc++; } }
   const cxg = gc ? gx / gc : 0, cyg = gc ? gy / gc : 0;
-  const exact = S.parcels.filter(r => r && r.length >= 3);
-  let loops = exact.length > 1 ? unionLoops(exact, 6) : [];
-  if (!loops.length) loops = exact.map(r => r.slice());
   let mbase = 0;
   try { const gh = v.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(cxg, cyg)); if (gh != null && isFinite(gh)) mbase = gh; } catch (e) {}
   mbase += 0.4;
   const massCol = '#2f6bff', edgeCol = '#1e3a8a';
   const setback = Math.max(0, Number(S.opts.setback) || 0);
-  const feet = [];
-  for (const loop of loops) {
-    let foot = null;
-    if (setback > 0) foot = insetLoop(loop, setback, cxg, cyg);
-    if (!foot) foot = loop.map(p => [cxg + (p[0] - cxg) * scaleF, cyg + (p[1] - cyg) * scaleF]);
-    if (foot && foot.length >= 3) feet.push(foot);
-  }
-  if (setback > 0 && feet.length) {
-    const totalA = loops.reduce((s, l) => s + ringAreaM2(l, cxg, cyg), 0);
-    const allowed = totalA * bcr / 100;
-    const insetA = feet.reduce((s, f) => s + ringAreaM2(f, cxg, cyg), 0);
-    if (insetA > allowed && insetA > 0) {
-      const f = Math.sqrt(allowed / insetA);
-      for (const foot of feet) { for (let i = 0; i < foot.length; i++) foot[i] = [cxg + (foot[i][0] - cxg) * f, cyg + (foot[i][1] - cyg) * f]; }
-    }
-  }
-  for (const foot of feet) {
-    S.drawn.push(v.entities.add({ polygon: { hierarchy: Cesium.Cartesian3.fromDegreesArray(flat(foot)), height: mbase, extrudedHeight: mbase + h, material: Cesium.Color.fromCssColorString(massCol).withAlpha(0.72) } }));
-    S.drawn.push(v.entities.add({ polyline: { positions: closedHeights(foot, mbase + h), width: 2, material: Cesium.Color.fromCssColorString(edgeCol) } }));
+  const ringsAll = S.parcels.filter(r => r && r.length >= 3);
+  const quad = buildFootprint(ringsAll, bcr, setback, cxg, cyg);
+  if (quad) {
+    S.drawn.push(v.entities.add({ polygon: { hierarchy: Cesium.Cartesian3.fromDegreesArray(flat(quad)), height: mbase, extrudedHeight: mbase + h, material: Cesium.Color.fromCssColorString(massCol).withAlpha(0.72) } }));
+    S.drawn.push(v.entities.add({ polyline: { positions: closedHeights(quad, mbase + h), width: 2, material: Cesium.Color.fromCssColorString(edgeCol) } }));
   }
   if (fly !== false && S.parcels.length) {
     let mnx = 1e9, mny = 1e9, mxx = -1e9, mxy = -1e9;
