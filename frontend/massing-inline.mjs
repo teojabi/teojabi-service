@@ -462,11 +462,6 @@ function buildOverlay(wrap) {
   ov.appendChild(inner);
   (wrap || document.body).appendChild(ov);
   S.overlay = ov;
-  const mc = document.createElement('canvas');
-  mc.style.cssText = 'position:absolute;inset:0;z-index:25;pointer-events:none';
-  (wrap || document.body).appendChild(mc);
-  S.massCanvas = mc;
-  S.massWrap = (wrap || document.body);
   let iLon = 126.978, iLat = 37.5665, iAlt = 700;
   try {
     if (S.parcels && S.parcels.length) {
@@ -487,7 +482,6 @@ function buildOverlay(wrap) {
     hideLabels(S.viewer);
     if (!window.__tjHideLabelsTimer) { window.__tjHideLabelsTimer = setInterval(function () { try { hideLabels(S.viewer); } catch (e) {} }, 3000); }
     try { S.viewer.scene.camera.moveEnd.addEventListener(function () { if (S.hideSel) { setTimeout(function () { try { hideSelectedBuilding(); } catch (e) {} }, 250); } }); } catch (e) {}
-    try { S.viewer.scene.postRender.addEventListener(function () { try { drawMass2D(); } catch (e) {} }); } catch (e) {}
     setTimeout(function () { try { optimizeViewer(S.viewer); } catch (e) {} }, 1200);
     setTimeout(function () { try { optimizeViewer(S.viewer); } catch (e) {} }, 3500);
     drawAll(true);
@@ -526,12 +520,15 @@ function drawAll(fly) {
   let mbase = 0;
   try { const gh = v.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(cxg, cyg)); if (gh != null && isFinite(gh)) mbase = gh; } catch (e) {}
   mbase += 0.4;
+  const massCol = '#2f6bff', edgeCol = '#1e3a8a';
   const setback = Math.max(0, Number(S.opts.setback) || 0);
   const ringsAll = S.parcels.filter(r => r && r.length >= 3);
   const bf = buildFootprintFromEdges(ringsAll, S.opts.edgeSetbacks, setback, bcr, cxg, cyg);
   const foot = bf.foot;
-  S.massFoot = (foot && foot.length >= 3) ? foot.slice() : null;
-  S.massH = { base: mbase, h: h };
+  if (foot) {
+    S.drawn.push(v.entities.add({ polygon: { hierarchy: Cesium.Cartesian3.fromDegreesArray(flat(foot)), height: mbase, extrudedHeight: mbase + h, material: Cesium.Color.fromCssColorString(massCol).withAlpha(0.72) } }));
+    S.drawn.push(v.entities.add({ polyline: { positions: closedHeights(foot, mbase + h), width: 2, material: Cesium.Color.fromCssColorString(edgeCol) } }));
+  }
   try { v.scene.requestRender(); } catch (e) {}
   if (fly !== false && S.parcels.length) {
     let mnx = 1e9, mny = 1e9, mxx = -1e9, mxy = -1e9;
