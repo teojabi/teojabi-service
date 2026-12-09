@@ -28,16 +28,6 @@ function optimizeViewer(v) {
     try { if ('resolutionScale' in sc) sc.resolutionScale = 0.72; } catch (e) {}
     try { sc.globe.maximumScreenSpaceError = 8; } catch (e) {}
     try { sc.requestRenderMode = true; sc.maximumRenderTimeChange = Infinity; } catch (e) {}
-    try {
-      if (!sc.__tjGrade && typeof Cesium !== 'undefined' && Cesium.PostProcessStage) {
-        sc.__tjGrade = new Cesium.PostProcessStage({
-          name: 'tjGrade',
-          fragmentShader: 'uniform sampler2D colorTexture; in vec2 v_textureCoordinates; uniform float desat; uniform float exposure; uniform float gamma; void main(){ vec4 c = texture(colorTexture, v_textureCoordinates); float l = dot(c.rgb, vec3(0.299,0.587,0.114)); c.rgb = mix(c.rgb, vec3(l), desat); c.rgb *= exposure; c.rgb = pow(max(c.rgb, vec3(0.0)), vec3(gamma)); out_FragColor = c; }',
-          uniforms: { desat: 0.4, exposure: 1.0, gamma: 1.05 }
-        });
-        sc.postProcessStages.add(sc.__tjGrade);
-      }
-    } catch (e) {}
     try { sc.globe.enableLighting = false; } catch (e) {}
     try { sc.globe.showGroundAtmosphere = false; } catch (e) {}
     try { sc.fog.enabled = false; } catch (e) {}
@@ -383,7 +373,7 @@ function hideSelectedBuilding() {
 
 function buildOverlay(wrap) {
   const ov = document.createElement('div');
-  ov.style.cssText = 'position:absolute;inset:0;z-index:20;background:#eef2f8';
+  ov.style.cssText = 'position:absolute;inset:0;z-index:20;background:#eef2f8;filter:saturate(0.62) brightness(1.03) contrast(1.02)';
   if (wrap && getComputedStyle(wrap).position === 'static') wrap.style.position = 'relative';
   const inner = document.createElement('div');
   inner.id = 'tj3d-inline';
