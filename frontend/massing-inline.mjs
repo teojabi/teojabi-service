@@ -99,9 +99,12 @@ function drawAll(fly) {
     let mnx = 1e9, mny = 1e9, mxx = -1e9, mxy = -1e9;
     for (const ring of S.parcels) { for (const p of ring) { if (p[0] < mnx) mnx = p[0]; if (p[0] > mxx) mxx = p[0]; if (p[1] < mny) mny = p[1]; if (p[1] > mxy) mxy = p[1]; } }
     const clat = (mny + mxy) / 2, clon = (mnx + mxx) / 2;
-    const spanM = Math.max((mxx - mnx) * 111000 * Math.cos(clat * Math.PI / 180), (mxy - mny) * 111000, 40);
-    const rng = Math.max(110, spanM * 1.5);
-    try { if (focus) v.flyTo(focus, { offset: new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(-50), rng), duration: 1.2 }); else throw 0; }
-    catch (e) { try { v.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(clon, clat, Math.max(150, spanM * 1.7)), orientation: { heading: 0, pitch: Cesium.Math.toRadians(-50), roll: 0 }, duration: 1.2 }); } catch (_e) {} }
+    const spanM = Math.max((mxx - mnx) * 111000 * Math.cos(clat * Math.PI / 180), (mxy - mny) * 111000, 25);
+    let baseH = 0; try { const gh = v.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(clon, clat)); if (gh != null && isFinite(gh)) baseH = gh; } catch (e) {}
+    const D = Math.max(45, Math.min(600, spanM * 0.9 + 20));
+    const pitchDeg = 55;
+    const H = D * Math.tan(pitchDeg * Math.PI / 180);
+    const dLat = D / 111000;
+    try { v.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(clon, clat - dLat, baseH + H), orientation: { heading: 0, pitch: Cesium.Math.toRadians(-pitchDeg), roll: 0 }, duration: 1.2 }); } catch (e) {}
   }
 }
