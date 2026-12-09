@@ -178,6 +178,71 @@ export function buildFootprint(rings, bcr, setback, cxg, cyg) {
   return corners;
 }
 
+export function mergeOutline(rings) {
+  const rs = (rings || []).filter(r => r && r.length >= 3);
+  if (!rs.length) return null;
+  const loops = unionLoops(rs, 6);
+  let best = null, ba = -1;
+  for (const lp of loops) {
+    let arr = lp.slice();
+    if (arr.length > 1 && Math.abs(arr[0][0] - arr[arr.length - 1][0]) < 1e-9 && Math.abs(arr[0][1] - arr[arr.length - 1][1]) < 1e-9) arr.pop();
+    if (arr.length < 3) continue;
+    let a = 0;
+    for (let i = 0; i < arr.length; i++) { const p = arr[i], q = arr[(i + 1) % arr.length]; a += p[0] * q[1] - q[0] * p[1]; }
+    a = Math.abs(a);
+    if (a > ba) { ba = a; best = arr; }
+  }
+  if (!best) { const r = rs[0].slice(); if (r.length > 1 && r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1]) r.pop(); return r.length >= 3 ? r : null; }
+  return best;
+}
+
+export function offsetPerEdge(loop, setbacks, cxg, cyg) {
+  const mLat = 111320, mLng = 111320 * Math.cos(cyg * Math.PI / 180);
+  const pts = loop.map(p => ({ x: (p[0] - cxg) * mLng, y: (p[1] - cyg) * mLat }));
+  const n = pts.length; if (n < 3) return null;
+  let A = 0;
+  for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n]; A += a.x * b.y - b.x * a.y; }
+  const ccw = A > 0;
+  const L = [];
+  for (let i = 0; i < n; i++) {
+    const a = pts[i], b = pts[(i + 1) % n];
+    let dx = b.x - a.x, dy = b.y - a.y; const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
+    const nx = ccw ? -dy : dy, ny = ccw ? dx : -dx;
+    const s = Math.max(0, Number(setbacks && setbacks[i]) || 0);
+    L.push({ px: a.x + nx * s, py: a.y + ny * s, dx, dy });
+  }
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const f = L[(i - 1 + n) % n], e = L[i];
+    const den = f.dx * e.dy - f.dy * e.dx;
+    if (Math.abs(den) < 1e-9) { out.push([e.px, e.py]); continue; }
+    const t = ((e.px - f.px) * e.dy - (e.py - f.py) * e.dx) / den;
+    out.push([f.px + t * f.dx, f.py + t * f.dy]);
+  }
+  let A2 = 0;
+  for (let i = 0; i < n; i++) { const a = out[i], b = out[(i + 1) % n]; A2 += a[0] * b[1] - b[0] * a[1]; }
+  if ((A2 > 0) !== ccw || Math.abs(A2) < 0.5) return null;
+  return out.map(q => [cxg + q[0] / mLng, cyg + q[1] / mLat]);
+}
+
+export function buildFootprintFromEdges(rings, edgeSetbacks, uniformSetback, bcr, cxg, cyg) {
+  const rs = (rings || []).filter(r => r && r.length >= 3);
+  if (!rs.length) return { loop: null, foot: null };
+  const loop = mergeOutline(rs);
+  if (!loop) return { loop: null, foot: null };
+  const n = loop.length;
+  const sb = (Array.isArray(edgeSetbacks) && edgeSetbacks.length === n) ? edgeSetbacks : new Array(n).fill(Math.max(0, Number(uniformSetback) || 0));
+  let foot = offsetPerEdge(loop, sb, cxg, cyg);
+  if (!foot) foot = buildFootprint(rs, bcr, Math.max(0, Number(uniformSetback) || 0), cxg, cyg);
+  if (foot) {
+    const siteA = rs.reduce((s, r) => s + ringAreaM2(r, cxg, cyg), 0);
+    const allowed = siteA * Math.max(1, Math.min(100, Number(bcr) || 60)) / 100;
+    const fa = ringAreaM2(foot, cxg, cyg);
+    if (fa > allowed && fa > 0) { const k = Math.sqrt(allowed / fa); foot = foot.map(q => [cxg + (q[0] - cxg) * k, cyg + (q[1] - cyg) * k]); }
+  }
+  return { loop, foot };
+}
+
 export async function mount(wrap, parcels, opts) {
   S.parcels = Array.isArray(parcels) ? parcels.filter(r => r && r.length >= 3) : [];
   S.opts = Object.assign({}, opts || {});
@@ -296,10 +361,11 @@ function drawAll(fly) {
   const massCol = '#2f6bff', edgeCol = '#1e3a8a';
   const setback = Math.max(0, Number(S.opts.setback) || 0);
   const ringsAll = S.parcels.filter(r => r && r.length >= 3);
-  const quad = buildFootprint(ringsAll, bcr, setback, cxg, cyg);
-  if (quad) {
-    S.drawn.push(v.entities.add({ polygon: { hierarchy: Cesium.Cartesian3.fromDegreesArray(flat(quad)), height: mbase, extrudedHeight: mbase + h, material: Cesium.Color.fromCssColorString(massCol).withAlpha(0.72) } }));
-    S.drawn.push(v.entities.add({ polyline: { positions: closedHeights(quad, mbase + h), width: 2, material: Cesium.Color.fromCssColorString(edgeCol) } }));
+  const bf = buildFootprintFromEdges(ringsAll, S.opts.edgeSetbacks, setback, bcr, cxg, cyg);
+  const foot = bf.foot;
+  if (foot) {
+    S.drawn.push(v.entities.add({ polygon: { hierarchy: Cesium.Cartesian3.fromDegreesArray(flat(foot)), height: mbase, extrudedHeight: mbase + h, material: Cesium.Color.fromCssColorString(massCol).withAlpha(0.72) } }));
+    S.drawn.push(v.entities.add({ polyline: { positions: closedHeights(foot, mbase + h), width: 2, material: Cesium.Color.fromCssColorString(edgeCol) } }));
   }
   if (fly !== false && S.parcels.length) {
     let mnx = 1e9, mny = 1e9, mxx = -1e9, mxy = -1e9;
