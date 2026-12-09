@@ -5,13 +5,13 @@ const FLOOR_H = 3.3;
 
 let sdkPromise = null;
 function loadSDK() {
-  if (window.vw && window.ws3d) return Promise.resolve();
+  if (window.vw) return Promise.resolve();
   if (sdkPromise) return sdkPromise;
   sdkPromise = new Promise((resolve, reject) => {
     let n = 0;
     const t = setInterval(() => {
       n += 1;
-      if (window.vw && window.ws3d) { clearInterval(t); resolve(); }
+      if (window.vw) { clearInterval(t); resolve(); }
       else if (n > 140) { clearInterval(t); reject(new Error('VWorld SDK 없음 (신축검토 HTML <head>에 SDK 필요)')); }
     }, 50);
   });

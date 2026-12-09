@@ -25,11 +25,11 @@ try{
   if(!document.getElementById('tj3d-style')){var st=document.createElement('style');st.id='tj3d-style';st.textContent='.site-layout{display:block!important;max-width:none!important}.site-col-primary,.site-col-aside{display:block!important;width:100%!important;max-width:none!important}.site-picker,.site-map-wrap{width:100%!important;max-width:none!important}.site-map{height:62vh!important;min-height:420px}.tj-2d3d{display:flex;gap:6px;margin:0 0 8px;position:relative;z-index:70}.tj-2d3d button{padding:7px 14px;border:1px solid #e3e8ef;background:#fff;border-radius:8px;font:600 13px "Malgun Gothic",sans-serif;color:#64748b;cursor:pointer}.tj-2d3d button.active{background:#2563eb;border-color:#2563eb;color:#fff}';document.head.appendChild(st);}
   const wrap3d=$('.site-map-wrap');
   const ringOf=f=>{try{const g=f.geometry;const rings=g.type==='MultiPolygon'?g.coordinates.map(p=>p[0]):[g.coordinates[0]];let best=null,ba=0;for(const r of rings){let a=0;for(let i=0;i<r.length;i++){const x1=r[i][0],y1=r[i][1],x2=r[(i+1)%r.length][0],y2=r[(i+1)%r.length][1];a+=x1*y2-x2*y1;}a=Math.abs(a);if(a>ba){ba=a;best=r;}}return best;}catch(e){return null;}};
-  if(wrap3d&&!wrap3d.querySelector('.tj-2d3d')){
+  if(wrap3d&&!$('.tj-2d3d')){
     const bar=document.createElement('div');bar.className='tj-2d3d';
     const b2=document.createElement('button');b2.type='button';b2.textContent='2D 지도';b2.className='active';
     const b3=document.createElement('button');b3.type='button';b3.textContent='3D 뷰';
-    bar.appendChild(b2);bar.appendChild(b3);wrap3d.insertBefore(bar,wrap3d.firstChild);
+    bar.appendChild(b2);bar.appendChild(b3);const pk=$('.site-picker');if(pk){pk.insertBefore(bar,wrap3d);}else{wrap3d.insertBefore(bar,wrap3d.firstChild);}
     let mod3d=null,on3d=false;
     const setMode=three=>{on3d=three;b2.classList.toggle('active',!three);b3.classList.toggle('active',three);};
     b2.addEventListener('click',()=>{if(mod3d)mod3d.unmount();setMode(false);});
