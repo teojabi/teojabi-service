@@ -134,9 +134,8 @@ function drawAll(fly) {
     const foot = scaleRing(ring, Math.sqrt(bcr / 100));
     const floors = Math.max(1, Number(S.opts.floors) || Math.floor(far / Math.max(bcr, 1)));
     const h = floors * FLOOR_H;
-    const over = (S.opts.allowedFar != null) ? (bcr * floors > S.opts.allowedFar + 0.5) : !!S.opts.over;
-    const massCol = over ? '#ff6b57' : '#2f6bff';
-    const edgeCol = over ? '#b91c1c' : '#1e3a8a';
+    const massCol = '#2f6bff';
+    const edgeCol = '#1e3a8a';
     const cc = centroid(ring);
     let baseH = 0;
     try { const gh = v.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(cc[0], cc[1])); if (gh != null && isFinite(gh)) baseH = gh; } catch (e) {}
