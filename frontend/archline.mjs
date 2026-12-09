@@ -27,7 +27,7 @@ export function setupArchLine(opt) {
   const edgeLabel = panel.querySelector('.tj-lp-edge-v');
 
   let open = false, edges = null, sel = -1, curLoop = null, curSelGeom = null;
-  let edgePolys = [], refPolys = [], prevPolys = [], bound = false, mapEl = null, dataClickable = true;
+  let edgePolys = [], refPolys = [], prevPolys = [], bound = false, mapEl = null, mapKids = null, dataClickable = true;
 
   function N() { return opt.getNaver && opt.getNaver(); }
   function M() { return opt.getMap && opt.getMap(); }
@@ -122,10 +122,18 @@ export function setupArchLine(opt) {
     return bd <= 3.0 ? best : -1;
   }
 
-  function setCursor(on) {
-    if (!mapEl) { try { mapEl = M() && M().getDiv(); } catch (e) {} }
+  function applyCursor(state) {
+    if (!mapEl) { try { mapEl = M() && M().getDiv(); mapKids = mapEl ? mapEl.querySelectorAll('*') : null; } catch (e) {} }
     if (!mapEl) return;
-    try { mapEl.style.cursor = on ? PENCIL : ''; } catch (e) {}
+    if (!mapKids) { try { mapKids = mapEl.querySelectorAll('*'); } catch (e) {} }
+    const val = state === 'pencil' ? PENCIL : 'default';
+    try { mapEl.style.setProperty('cursor', val, 'important'); } catch (e) {}
+    if (mapKids) for (let i = 0; i < mapKids.length; i++) { try { mapKids[i].style.setProperty('cursor', val, 'important'); } catch (e) {} }
+  }
+  function restoreCursor() {
+    if (!mapEl) return;
+    try { mapEl.style.removeProperty('cursor'); } catch (e) {}
+    if (mapKids) for (let i = 0; i < mapKids.length; i++) { try { mapKids[i].style.removeProperty('cursor'); } catch (e) {} }
   }
 
   function bind() {
@@ -144,7 +152,7 @@ export function setupArchLine(opt) {
     Ns.Event.addListener(Mp, 'mousemove', function (e) {
       if (!open) return;
       const c = e && e.coord; if (!c) return;
-      setCursor(nearest(c.lat(), c.lng()) >= 0);
+      applyCursor(nearest(c.lat(), c.lng()) >= 0 ? 'pencil' : 'default');
     });
   }
 
@@ -174,10 +182,11 @@ export function setupArchLine(opt) {
       allRange.value = String(opt.getUniform ? opt.getUniform() : 0);
       sel = -1;
       bind();
+      applyCursor('default');
       draw(); emit();
     } else {
       clearAll();
-      setCursor(false);
+      restoreCursor();
       try { const Mp = M(); if (Mp && Mp.data && Mp.data.setClickable && dataClickable) Mp.data.setClickable(true); } catch (e) {}
     }
   });
