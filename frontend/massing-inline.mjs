@@ -18,7 +18,7 @@ function loadSDK() {
   return sdkPromise;
 }
 
-const S = { inited: false, overlay: null, map: null, viewer: null, parcels: [], opts: {}, drawn: [], showExisting: true };
+const S = { inited: false, overlay: null, map: null, viewer: null, parcels: [], opts: {}, drawn: [], hideSel: false, hiddenFeatures: [], _hidT: null };
 
 function centroid(ring) { let x = 0, y = 0; for (let i = 0; i < ring.length; i++) { x += ring[i][0]; y += ring[i][1]; } return [x / ring.length, y / ring.length]; }
 function scaleRing(ring, f) { const c = centroid(ring); return ring.map(p => [c[0] + (p[0] - c[0]) * f, c[1] + (p[1] - c[1]) * f]); }
@@ -39,22 +39,51 @@ export function update(parcels, opts) {
   if (Array.isArray(parcels)) S.parcels = parcels.filter(r => r && r.length >= 3);
   if (opts) S.opts = Object.assign({}, S.opts, opts);
   if (S.viewer) drawAll(false);
+  if (S.hideSel) { clearTimeout(S._hidT); S._hidT = setTimeout(hideSelectedBuilding, 1400); }
 }
 
 export function unmount() { if (S.overlay) S.overlay.style.display = 'none'; }
 
-export function setExisting(show) { S.showExisting = show !== false; applyExisting(); }
+export function setExisting(hide) {
+  S.hideSel = hide !== false;
+  clearTimeout(S._hidT);
+  if (!S.hideSel) { restoreFeatures(); return; }
+  S._hidT = setTimeout(hideSelectedBuilding, 1400);
+}
 
-function applyExisting() {
+function restoreFeatures() {
+  for (const f of S.hiddenFeatures) { try { f.show = true; } catch (e) {} }
+  S.hiddenFeatures = [];
+}
+
+function hideSelectedBuilding() {
   const v = S.viewer;
-  if (!v) return;
-  try {
-    const prims = v.scene.primitives;
-    for (let i = 0; i < prims.length; i++) {
-      const p = prims.get(i);
-      if (p && typeof Cesium !== 'undefined' && p instanceof Cesium.Cesium3DTileset) p.show = S.showExisting;
+  if (!v || !S.hideSel) return;
+  const scene = v.scene;
+  restoreFeatures();
+  const saved = [];
+  for (const d of S.drawn) { try { if (typeof d.show !== 'undefined') { saved.push([d, d.show]); d.show = false; } } catch (e) {} }
+  const found = [];
+  for (const ring of S.parcels) {
+    if (!ring || ring.length < 3) continue;
+    const c = centroid(ring);
+    let baseH = 0;
+    try { const gh = v.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(c[0], c[1])); if (gh != null && isFinite(gh)) baseH = gh; } catch (e) {}
+    const pts = [[c[0], c[1]]];
+    const step = Math.max(1, Math.floor(ring.length / 8));
+    for (let i = 0; i < ring.length; i += step) pts.push([c[0] + (ring[i][0] - c[0]) * 0.55, c[1] + (ring[i][1] - c[1]) * 0.55]);
+    for (const pt of pts) {
+      try {
+        const w = Cesium.SceneTransforms.wgs84ToWindowCoordinates(scene, Cesium.Cartesian3.fromDegrees(pt[0], pt[1], baseH + 3));
+        if (!w) continue;
+        if (w.x < 0 || w.y < 0 || w.x > scene.canvas.clientWidth || w.y > scene.canvas.clientHeight) continue;
+        const picked = scene.pick(new Cesium.Cartesian2(w.x, w.y));
+        if (picked && picked instanceof Cesium.Cesium3DTileFeature && found.indexOf(picked) < 0) found.push(picked);
+      } catch (e) {}
     }
-  } catch (e) {}
+  }
+  for (const pair of saved) { try { pair[0].show = pair[1]; } catch (e) {} }
+  for (const f of found) { try { f.show = false; S.hiddenFeatures.push(f); } catch (e) {} }
 }
 
 function buildOverlay(wrap) {
@@ -70,13 +99,13 @@ function buildOverlay(wrap) {
   const options = {
     mapId: 'tj3d-inline',
     initPosition: new window.vw.CameraPosition(new window.vw.CoordZ(126.978, 37.5665, 700), new window.vw.Direction(0, -55, 0)),
-    logo: true, navigation: true
+    logo: true, navigation: false
   };
   window.vw.ws3dInitCallBack = function () {
     try { S.viewer = window.ws3d.viewer; } catch (e) {}
     S.inited = true;
-    applyExisting();
     drawAll(true);
+    if (S.hideSel) { clearTimeout(S._hidT); S._hidT = setTimeout(hideSelectedBuilding, 1500); }
     setTimeout(function () { try { drawAll(true); } catch (e) {} }, 700);
     [1500, 3000, 5000].forEach(function (t) { setTimeout(function () { try { drawAll(false); } catch (e) {} }, t); });
   };
@@ -115,7 +144,6 @@ function drawAll(fly) {
     S.drawn.push(v.entities.add({ polygon: { hierarchy: Cesium.Cartesian3.fromDegreesArray(flat(foot)), height: baseH, extrudedHeight: baseH + h, material: Cesium.Color.fromCssColorString(massCol).withAlpha(0.72) } }));
     S.drawn.push(v.entities.add({ polyline: { positions: closedHeights(foot, baseH + h), width: 2, material: Cesium.Color.fromCssColorString(edgeCol) } }));
   }
-  applyExisting();
   if (fly !== false && S.parcels.length) {
     let mnx = 1e9, mny = 1e9, mxx = -1e9, mxy = -1e9;
     for (const ring of S.parcels) { for (const p of ring) { if (p[0] < mnx) mnx = p[0]; if (p[0] > mxx) mxx = p[0]; if (p[1] < mny) mny = p[1]; if (p[1] > mxy) mxy = p[1]; } }
