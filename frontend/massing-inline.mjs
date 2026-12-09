@@ -20,6 +20,34 @@ function loadSDK() {
 
 const S = { inited: false, overlay: null, map: null, viewer: null, parcels: [], opts: {}, drawn: [], hideSel: false, hiddenFeatures: [], _hidT: null };
 
+function optimizeViewer(v) {
+  if (!v) return;
+  try {
+    const sc = v.scene;
+    try { if (typeof v.resolutionScale === 'number') v.resolutionScale = 0.85; } catch (e) {}
+    try { if ('resolutionScale' in sc) sc.resolutionScale = 0.85; } catch (e) {}
+    try { sc.globe.enableLighting = false; } catch (e) {}
+    try { sc.globe.showGroundAtmosphere = false; } catch (e) {}
+    try { sc.fog.enabled = false; } catch (e) {}
+    try { sc.skyAtmosphere.show = false; } catch (e) {}
+    try { sc.sun.show = false; } catch (e) {}
+    try { sc.moon.show = false; } catch (e) {}
+    try { sc.postProcessStages.fxaa.enabled = false; } catch (e) {}
+    try { sc.postProcessStages.bloom.enabled = false; } catch (e) {}
+    try { sc.shadows = false; } catch (e) {}
+    try {
+      const prims = sc.primitives;
+      for (let i = 0; i < prims.length; i++) {
+        const p = prims.get(i);
+        if (p && typeof Cesium !== 'undefined' && p instanceof Cesium.Cesium3DTileset) {
+          if (typeof p.maximumScreenSpaceError === 'number') p.maximumScreenSpaceError = 24;
+          try { p.preloadWhenHidden = false; } catch (e) {}
+        }
+      }
+    } catch (e) {}
+  } catch (e) {}
+}
+
 function centroid(ring) { let x = 0, y = 0; for (let i = 0; i < ring.length; i++) { x += ring[i][0]; y += ring[i][1]; } return [x / ring.length, y / ring.length]; }
 function scaleRing(ring, f) { const c = centroid(ring); return ring.map(p => [c[0] + (p[0] - c[0]) * f, c[1] + (p[1] - c[1]) * f]); }
 function flat(ring) { const a = []; for (let i = 0; i < ring.length; i++) a.push(ring[i][0], ring[i][1]); return a; }
@@ -357,6 +385,9 @@ function buildOverlay(wrap) {
   window.vw.ws3dInitCallBack = function () {
     try { S.viewer = window.ws3d.viewer; } catch (e) {}
     S.inited = true;
+    optimizeViewer(S.viewer);
+    setTimeout(function () { try { optimizeViewer(S.viewer); } catch (e) {} }, 1200);
+    setTimeout(function () { try { optimizeViewer(S.viewer); } catch (e) {} }, 3500);
     drawAll(true);
     if (S.hideSel) { clearTimeout(S._hidT); S._hidT = setTimeout(hideSelectedBuilding, 1500); }
     setTimeout(function () { try { drawAll(true); } catch (e) {} }, 700);
