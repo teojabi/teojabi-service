@@ -18,7 +18,7 @@ function loadSDK() {
   return sdkPromise;
 }
 
-const S = { inited: false, overlay: null, map: null, viewer: null, parcels: [], opts: {}, drawn: [] };
+const S = { inited: false, overlay: null, map: null, viewer: null, parcels: [], opts: {}, drawn: [], showExisting: true };
 
 function centroid(ring) { let x = 0, y = 0; for (let i = 0; i < ring.length; i++) { x += ring[i][0]; y += ring[i][1]; } return [x / ring.length, y / ring.length]; }
 function scaleRing(ring, f) { const c = centroid(ring); return ring.map(p => [c[0] + (p[0] - c[0]) * f, c[1] + (p[1] - c[1]) * f]); }
@@ -43,6 +43,20 @@ export function update(parcels, opts) {
 
 export function unmount() { if (S.overlay) S.overlay.style.display = 'none'; }
 
+export function setExisting(show) { S.showExisting = show !== false; applyExisting(); }
+
+function applyExisting() {
+  const v = S.viewer;
+  if (!v) return;
+  try {
+    const prims = v.scene.primitives;
+    for (let i = 0; i < prims.length; i++) {
+      const p = prims.get(i);
+      if (p && typeof Cesium !== 'undefined' && p instanceof Cesium.Cesium3DTileset) p.show = S.showExisting;
+    }
+  } catch (e) {}
+}
+
 function buildOverlay(wrap) {
   const ov = document.createElement('div');
   ov.style.cssText = 'position:absolute;inset:0;z-index:20;background:#eef2f8';
@@ -61,6 +75,7 @@ function buildOverlay(wrap) {
   window.vw.ws3dInitCallBack = function () {
     try { S.viewer = window.ws3d.viewer; } catch (e) {}
     S.inited = true;
+    applyExisting();
     drawAll(true);
     setTimeout(function () { try { drawAll(true); } catch (e) {} }, 700);
     [1500, 3000, 5000].forEach(function (t) { setTimeout(function () { try { drawAll(false); } catch (e) {} }, t); });
@@ -100,6 +115,7 @@ function drawAll(fly) {
     S.drawn.push(v.entities.add({ polygon: { hierarchy: Cesium.Cartesian3.fromDegreesArray(flat(foot)), height: baseH, extrudedHeight: baseH + h, material: Cesium.Color.fromCssColorString(massCol).withAlpha(0.72) } }));
     S.drawn.push(v.entities.add({ polyline: { positions: closedHeights(foot, baseH + h), width: 2, material: Cesium.Color.fromCssColorString(edgeCol) } }));
   }
+  applyExisting();
   if (fly !== false && S.parcels.length) {
     let mnx = 1e9, mny = 1e9, mxx = -1e9, mxy = -1e9;
     for (const ring of S.parcels) { for (const p of ring) { if (p[0] < mnx) mnx = p[0]; if (p[0] > mxx) mxx = p[0]; if (p[1] < mny) mny = p[1]; if (p[1] > mxy) mxy = p[1]; } }
