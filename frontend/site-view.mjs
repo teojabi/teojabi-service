@@ -22,7 +22,7 @@ export function mountSiteReview(root,{draft,onBack}) {
   (()=>{const layout=$('.site-layout'),picker=$('.site-picker'),input=$('.site-input-card');if(!layout||!picker||!input)return;const primary=document.createElement('div');primary.className='site-col site-col-primary';const aside=document.createElement('div');aside.className='site-col site-col-aside';layout.insertBefore(primary,picker);primary.append(picker);layout.append(aside);aside.append(input);})();
   const clearSummary=()=>{$('.site-input-summary').hidden=true;$('.site-input-error').textContent='';};
 try{
-  if(!document.getElementById('tj3d-style')){var st=document.createElement('style');st.id='tj3d-style';st.textContent='.site-layout{display:block!important;max-width:none!important}.site-col-primary{display:flex!important;flex-direction:row!important;gap:16px;align-items:flex-start;width:100%!important;max-width:none!important}.site-picker{flex:1 1 auto!important;min-width:0!important;width:auto!important;max-width:none!important}.site-map-wrap{width:100%!important}.site-input-card{flex:0 0 30%!important;min-width:0!important;max-width:30%!important;overflow:auto}.site-context-card{max-width:none!important;width:auto!important}.site-col-aside{display:flex!important;flex-direction:row!important;gap:16px;align-items:flex-start;width:100%!important;max-width:none!important}.site-col-aside>*{flex:1 1 0!important;min-width:0!important}.site-map{height:62vh!important;min-height:420px}.tj-2d3d{display:flex;gap:6px;margin:0 0 8px;position:relative;z-index:70}.tj-2d3d button{padding:7px 14px;border:1px solid #e3e8ef;background:#fff;border-radius:8px;font:600 13px "Malgun Gothic",sans-serif;color:#64748b;cursor:pointer}.tj-2d3d button.active{background:#2563eb;border-color:#2563eb;color:#fff}';document.head.appendChild(st);}
+  if(!document.getElementById('tj3d-style')){var st=document.createElement('style');st.id='tj3d-style';st.textContent='.site-layout{display:block!important;max-width:none!important}.site-col-primary{display:flex!important;flex-direction:row!important;gap:16px;align-items:flex-start;width:100%!important;max-width:none!important}.site-picker{flex:1 1 auto!important;min-width:0!important;width:auto!important;max-width:none!important}.site-map-wrap{width:100%!important}.site-input-card{flex:0 0 30%!important;min-width:0!important;max-width:30%!important;overflow:auto}.site-context-card{max-width:none!important;width:auto!important}.site-col-aside{display:flex!important;flex-direction:row!important;gap:16px;align-items:flex-start;width:100%!important;max-width:none!important}.site-col-aside>*{flex:1 1 0!important;min-width:0!important}.site-map{height:62vh!important;min-height:420px}.tj-2d3d{display:flex;gap:6px;margin:0 0 8px;position:relative;z-index:70}.tj-2d3d button{padding:7px 14px;border:1px solid #e3e8ef;background:#fff;border-radius:8px;font:600 13px "Malgun Gothic",sans-serif;color:#64748b;cursor:pointer}.tj-2d3d button.active{background:#2563eb;border-color:#2563eb;color:#fff}.tj-ctrl{border:1px solid #e3e8ef;border-radius:10px;padding:10px 12px;margin-bottom:10px;background:#f8fbff}.tj-ctrl h3{font-size:12px;color:#2563eb;margin:0 0 8px}.tj-ctl-row{margin-bottom:8px}.tj-ctl-row label{display:flex;justify-content:space-between;font-size:12px;font-weight:700;margin-bottom:4px}.tj-ctl-row input[type=range]{width:100%;accent-color:#2563eb}.tj-metrics{font-size:12px;color:#334155;line-height:1.6;background:#eef4ff;border-radius:8px;padding:8px 10px}';document.head.appendChild(st);}
   const wrap3d=$('.site-map-wrap');
   const ringOf=f=>{try{const g=f.geometry;const rings=g.type==='MultiPolygon'?g.coordinates.map(p=>p[0]):[g.coordinates[0]];let best=null,ba=0;for(const r of rings){let a=0;for(let i=0;i<r.length;i++){const x1=r[i][0],y1=r[i][1],x2=r[(i+1)%r.length][0],y2=r[(i+1)%r.length][1];a+=x1*y2-x2*y1;}a=Math.abs(a);if(a>ba){ba=a;best=r;}}return best;}catch(e){return null;}};
   if(wrap3d&&!$('.tj-2d3d')){
@@ -39,6 +39,31 @@ try{
   }
   setTimeout(function(){try{window.dispatchEvent(new Event('resize'));}catch(e){}},120);
 }catch(e){console.error('[tj3d] init',e);}
+try{
+  const ic=$('.site-input-card');
+  if(ic && !ic.querySelector('.tj-ctrl')){
+    const ringOf2=f=>{try{const g=f.geometry;const rings=g.type==='MultiPolygon'?g.coordinates.map(p=>p[0]):[g.coordinates[0]];let best=null,ba=0;for(const r of rings){let a=0;for(let i=0;i<r.length;i++){const x1=r[i][0],y1=r[i][1],x2=r[(i+1)%r.length][0],y2=r[(i+1)%r.length][1];a+=x1*y2-x2*y1;}a=Math.abs(a);if(a>ba){ba=a;best=r;}}return best;}catch(e){return null;}};
+    const p=document.createElement('div');p.className='tj-ctrl';
+    p.innerHTML='<h3>새 건물 검토 (건폐율·층수)</h3><div class="tj-ctl-row"><label>건폐율 <b id="tj-bcr-v"></b></label><input id="tj-bcr" type="range" min="10" max="80" step="1"></div><div class="tj-ctl-row"><label>층수 <b id="tj-fl-v"></b></label><input id="tj-fl" type="range" min="1" max="60" step="1"></div><div class="tj-metrics" id="tj-metrics"></div>';
+    ic.insertBefore(p,ic.firstChild);
+    const bcrEl=p.querySelector('#tj-bcr'),flEl=p.querySelector('#tj-fl');
+    const bcr0=Math.max(10,Math.min(80,Number(draft.fields.bcr)||60));
+    const far0=Number(draft.fields.far)||250;
+    let fl0=Math.max(1,Math.round((Number(draft.fields.height)||((far0/Math.max(bcr0,1))*3.3))/3.3));
+    if(!isFinite(fl0)||fl0<1)fl0=Math.max(1,Math.floor(far0/Math.max(bcr0,1)));
+    bcrEl.value=bcr0;flEl.value=fl0;
+    const ringArea=r=>{if(!r||r.length<3)return 0;let lon0=0,lat0=0;for(const q of r){lon0+=q[0];lat0+=q[1];}lon0/=r.length;lat0/=r.length;const mLat=110540,mLng=111320*Math.cos(lat0*Math.PI/180);const pts=r.map(q=>[(q[0]-lon0)*mLng,(q[1]-lat0)*mLat]);let a=0;for(let i=0;i<pts.length;i++){const x1=pts[i][0],y1=pts[i][1],x2=pts[(i+1)%pts.length][0],y2=pts[(i+1)%pts.length][1];a+=x1*y2-x2*y1;}return Math.abs(a)/2;};
+    const selArea=()=>{let s=0;for(const f of selected.values()){const r=ringOf2(f);if(r)s+=ringArea(r);}return Math.round(s);};
+    const sync=()=>{const bcr=Number(bcrEl.value),fl=Number(flEl.value),far=Math.round(bcr*fl);const site=selArea()||Number(draft.fields.landArea)||0;const foot=Math.round(site*bcr/100),total=foot*fl;
+      p.querySelector('#tj-bcr-v').textContent=bcr+'%';p.querySelector('#tj-fl-v').textContent=fl+'층';
+      p.querySelector('#tj-metrics').innerHTML='대지 '+site.toLocaleString()+'㎡ · 건축 '+foot.toLocaleString()+'㎡ · 연면적 '+total.toLocaleString()+'㎡<br>건폐율 '+bcr+'% · 용적률 '+far+'%';
+      draft.fields.bcr=String(bcr);draft.fields.far=String(far);draft.fields.height=String(Math.round(fl*3.3));
+      const e1=document.getElementById('site-bcr');if(e1)e1.value=String(bcr);const e2=document.getElementById('site-far');if(e2)e2.value=String(far);const e3=document.getElementById('site-height');if(e3)e3.value=String(Math.round(fl*3.3));
+    };
+    bcrEl.addEventListener('input',sync);flEl.addEventListener('input',sync);sync();
+    console.log('[tj3d] card controls added');
+  }
+}catch(e){console.error('[tj3d] card',e);}
   $('#site-search').before($('.site-map-wrap'));
   const areaText=m2=>`${(Number(m2)*(draft.areaUnit==='pyeong'?121/400:1)).toLocaleString('ko-KR',{maximumFractionDigits:2})}${draft.areaUnit==='pyeong'?'평':'㎡'}`;
   const estimate=()=>constructionEstimate(draft.fields,draft.unitCost);
