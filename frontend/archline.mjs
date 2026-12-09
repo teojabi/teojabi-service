@@ -32,7 +32,7 @@ export function setupArchLine(opt) {
   const edgeLabel = panel.querySelector('.tj-lp-edge-v');
 
   let open = false, edges = null, sel = -1, curLoop = null, curSelGeom = null;
-  let edgePolys = [], refPolys = [], prevPolys = [], bound = false, mapEl = null, mapKids = null, dataClickable = true;
+  let edgePolys = [], refPolys = [], prevPolys = [], bound = false, mapEl = null, mapKids = null, dataClickable = true, curState = null;
 
   function N() { return opt.getNaver && opt.getNaver(); }
   function M() { return opt.getMap && opt.getMap(); }
@@ -137,20 +137,18 @@ export function setupArchLine(opt) {
   }
 
   function applyCursor(state) {
-    if (!mapEl) { mapEl = getEl(); }
+    if (!mapEl) mapEl = getEl();
     if (!mapEl) return;
+    if (curState === state) return;
+    curState = state;
     mapEl.classList.add('tj-arch-editing');
     if (state === 'pencil') mapEl.classList.add('tj-pencil'); else mapEl.classList.remove('tj-pencil');
-    const val = state === 'pencil' ? 'crosshair' : 'default';
-    try { mapEl.style.setProperty('cursor', val, 'important'); } catch (e) {}
-    try { const kids = mapEl.querySelectorAll('*'); for (let i = 0; i < kids.length; i++) kids[i].style.setProperty('cursor', val, 'important'); } catch (e) {}
   }
   function restoreCursor() {
+    curState = null;
     if (!mapEl) return;
     mapEl.classList.remove('tj-arch-editing');
     mapEl.classList.remove('tj-pencil');
-    try { mapEl.style.removeProperty('cursor'); } catch (e) {}
-    try { const kids = mapEl.querySelectorAll('*'); for (let i = 0; i < kids.length; i++) kids[i].style.removeProperty('cursor'); } catch (e) {}
   }
 
   function bind() {
