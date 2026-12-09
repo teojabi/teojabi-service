@@ -371,6 +371,19 @@ function hideSelectedBuilding() {
   try { v.scene.requestRender(); } catch (e) {}
 }
 
+function hideLabels(v) {
+  if (!v || typeof Cesium === 'undefined') return;
+  let changed = false;
+  try {
+    const prims = v.scene.primitives;
+    for (let i = 0; i < prims.length; i++) {
+      const p = prims.get(i);
+      if (p instanceof Cesium.LabelCollection || p instanceof Cesium.BillboardCollection) { if (p.show) { p.show = false; changed = true; } }
+    }
+  } catch (e) {}
+  if (changed) { try { v.scene.requestRender(); } catch (e) {} }
+}
+
 function buildOverlay(wrap) {
   const ov = document.createElement('div');
   ov.style.cssText = 'position:absolute;inset:0;z-index:20;background:#eef2f8;filter:saturate(0.62) brightness(1.03) contrast(1.02)';
@@ -390,6 +403,8 @@ function buildOverlay(wrap) {
     try { S.viewer = window.ws3d.viewer; } catch (e) {}
     S.inited = true;
     optimizeViewer(S.viewer);
+    hideLabels(S.viewer);
+    if (!window.__tjHideLabelsTimer) { window.__tjHideLabelsTimer = setInterval(function () { try { hideLabels(S.viewer); } catch (e) {} }, 1500); }
     setTimeout(function () { try { optimizeViewer(S.viewer); } catch (e) {} }, 1200);
     setTimeout(function () { try { optimizeViewer(S.viewer); } catch (e) {} }, 3500);
     drawAll(true);
