@@ -6,6 +6,11 @@ export function setupArchLine(opt) {
   const bar = opt.bar, wrap = opt.wrap;
   if (!bar || !wrap) return;
   if (bar.querySelector('.tj-line-btn')) return;
+  if (!document.getElementById('tj-arch-style')) {
+    const st = document.createElement('style'); st.id = 'tj-arch-style';
+    st.textContent = '.tj-arch-editing,.tj-arch-editing *{cursor:default !important}.tj-arch-editing.tj-pencil,.tj-arch-editing.tj-pencil *{cursor:crosshair !important}';
+    document.head.appendChild(st);
+  }
 
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'tj-line-btn'; btn.textContent = '건축선';
@@ -123,17 +128,15 @@ export function setupArchLine(opt) {
   }
 
   function applyCursor(state) {
-    if (!mapEl) { try { mapEl = M() && M().getDiv(); mapKids = mapEl ? mapEl.querySelectorAll('*') : null; } catch (e) {} }
+    if (!mapEl) { try { mapEl = M() && M().getDiv(); } catch (e) {} }
     if (!mapEl) return;
-    if (!mapKids) { try { mapKids = mapEl.querySelectorAll('*'); } catch (e) {} }
-    const val = state === 'pencil' ? PENCIL : 'default';
-    try { mapEl.style.setProperty('cursor', val, 'important'); } catch (e) {}
-    if (mapKids) for (let i = 0; i < mapKids.length; i++) { try { mapKids[i].style.setProperty('cursor', val, 'important'); } catch (e) {} }
+    mapEl.classList.add('tj-arch-editing');
+    if (state === 'pencil') mapEl.classList.add('tj-pencil'); else mapEl.classList.remove('tj-pencil');
   }
   function restoreCursor() {
     if (!mapEl) return;
-    try { mapEl.style.removeProperty('cursor'); } catch (e) {}
-    if (mapKids) for (let i = 0; i < mapKids.length; i++) { try { mapKids[i].style.removeProperty('cursor'); } catch (e) {} }
+    mapEl.classList.remove('tj-arch-editing');
+    mapEl.classList.remove('tj-pencil');
   }
 
   function bind() {
