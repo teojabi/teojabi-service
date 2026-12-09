@@ -14,7 +14,7 @@ export function setupArchLine(opt) {
   panel.innerHTML = '<div class="tj-lp-title">건축선 (면별)</div>'
     + '<div class="tj-ctl-row"><label>전체 셋백 <b class="tj-lp-all">0m</b></label><input class="tj-lp-all-range" type="range" min="0" max="6" step="0.5" value="0"></div>'
     + '<div class="tj-ctl-row tj-lp-edge" style="display:none"><label><span class="tj-lp-edge-name">면</span> <b class="tj-lp-edge-v">0m</b></label><input class="tj-lp-edge-range" type="range" min="0" max="6" step="0.5" value="0"></div>'
-    + '<div class="tj-hint2">지도에서 면 클릭(또는 변 근처 클릭) → 그 면 조정</div>';
+    + '<div class="tj-hint2">건축면(파란 윤곽)의 변을 클릭 → 그 면 조정</div>';
   wrap.appendChild(panel);
 
   const allRange = panel.querySelector('.tj-lp-all-range');
@@ -24,12 +24,13 @@ export function setupArchLine(opt) {
   const edgeRange = panel.querySelector('.tj-lp-edge-range');
   const edgeLabel = panel.querySelector('.tj-lp-edge-v');
 
-  let open = false, edges = null, sel = -1, curLoop = null, edgePolys = [], prevPolys = [], mapClickBound = false;
+  let open = false, edges = null, sel = -1, curLoop = null, curSelGeom = null;
+  let edgePolys = [], refPolys = [], prevPolys = [], mapClickBound = false;
 
   function N() { return opt.getNaver && opt.getNaver(); }
   function M() { return opt.getMap && opt.getMap(); }
   function clear(arr) { for (const p of arr) { try { p.setMap(null); } catch (e) {} } arr.length = 0; }
-  function clearAll() { clear(edgePolys); clear(prevPolys); }
+  function clearAll() { clear(edgePolys); clear(refPolys); clear(prevPolys); }
 
   function compute() {
     const rings = (opt.getRings && opt.getRings()) || [];
@@ -40,8 +41,7 @@ export function setupArchLine(opt) {
     const cxg = gx / gc, cyg = gy / gc;
     const bcr = opt.getBcr ? opt.getBcr() : 60;
     const uniform = opt.getUniform ? opt.getUniform() : 0;
-    const res = geo.buildFootprintFromEdges(rings, edges, uniform, bcr, cxg, cyg);
-    return { res: res };
+    return { res: geo.buildFootprintFromEdges(rings, edges, uniform, bcr, cxg, cyg) };
   }
 
   function updatePanel() {
@@ -58,7 +58,7 @@ export function setupArchLine(opt) {
 
   function styleEdges() {
     for (let i = 0; i < edgePolys.length; i++) {
-      try { edgePolys[i].setOptions({ strokeColor: i === sel ? '#2563eb' : '#1d4ed8', strokeOpacity: i === sel ? 1 : 0.55, strokeWeight: i === sel ? 7 : 4 }); } catch (e) {}
+      try { edgePolys[i].setOptions({ strokeColor: i === sel ? '#dc2626' : '#1d4ed8', strokeOpacity: i === sel ? 1 : 0.6, strokeWeight: i === sel ? 7 : 4 }); } catch (e) {}
     }
   }
 
@@ -66,26 +66,36 @@ export function setupArchLine(opt) {
     const Ns = N(), Mp = M();
     if (!Ns || !Mp) return;
     const c = compute();
-    if (!c || !c.res || !c.res.loop) { clearAll(); curLoop = null; return; }
+    if (!c || !c.res || !c.res.loop) { clearAll(); curLoop = null; curSelGeom = null; return; }
     curLoop = c.res.loop;
     if (!Array.isArray(edges) || edges.length !== curLoop.length) {
       edges = new Array(curLoop.length).fill(Number(allRange.value) || 0);
       if (sel >= edges.length) sel = -1;
     }
-    clear(edgePolys);
-    for (let i = 0; i < curLoop.length; i++) {
-      const a = curLoop[i], b = curLoop[(i + 1) % curLoop.length];
+    const foot = c.res.foot;
+    const selGeom = (foot && foot.length >= 3) ? foot : curLoop;
+    curSelGeom = selGeom;
+
+    clear(edgePolys); clear(refPolys);
+    if (selGeom !== curLoop) {
+      try {
+        const ref = new Ns.Polyline({ map: Mp, path: curLoop.concat([curLoop[0]]).map(function (q) { return new Ns.LatLng(q[1], q[0]); }), strokeColor: '#94a3b8', strokeOpacity: 0.5, strokeWeight: 2, zIndex: 1 });
+        refPolys.push(ref);
+      } catch (e) {}
+    }
+    for (let i = 0; i < selGeom.length; i++) {
+      const a = selGeom[i], b = selGeom[(i + 1) % selGeom.length];
       (function (idx) {
-        const pl = new Ns.Polyline({ map: Mp, path: [new Ns.LatLng(a[1], a[0]), new Ns.LatLng(b[1], b[0])], strokeColor: '#1d4ed8', strokeOpacity: 0.55, strokeWeight: 4, zIndex: 2 });
+        const pl = new Ns.Polyline({ map: Mp, path: [new Ns.LatLng(a[1], a[0]), new Ns.LatLng(b[1], b[0])], strokeColor: '#1d4ed8', strokeOpacity: 0.6, strokeWeight: 4, zIndex: 3 });
         Ns.Event.addListener(pl, 'click', function () { sel = idx; styleEdges(); updatePanel(); });
         edgePolys.push(pl);
       })(i);
     }
     styleEdges();
     clear(prevPolys);
-    if (c.res.foot) {
+    if (foot) {
       try {
-        const poly = new Ns.Polygon({ map: Mp, paths: c.res.foot.map(function (q) { return new Ns.LatLng(q[1], q[0]); }), fillColor: '#2f6bff', fillOpacity: 0.28, strokeColor: '#1e3a8a', strokeWeight: 2, zIndex: 1, clickable: false });
+        const poly = new Ns.Polygon({ map: Mp, paths: foot.map(function (q) { return new Ns.LatLng(q[1], q[0]); }), fillColor: '#2f6bff', fillOpacity: 0.18, strokeColor: '#2f6bff', strokeWeight: 1, zIndex: 2, clickable: false });
         prevPolys.push(poly);
       } catch (e) {}
     }
@@ -100,17 +110,18 @@ export function setupArchLine(opt) {
   }
 
   function selectNearest(lat, lng) {
-    if (!curLoop || !curLoop.length) return;
+    const g = curSelGeom;
+    if (!g || !g.length) return;
     const mLat = 111320, mLng = 111320 * Math.cos(lat * Math.PI / 180);
     let best = -1, bd = 1e9;
-    for (let i = 0; i < curLoop.length; i++) {
-      const a = curLoop[i], b = curLoop[(i + 1) % curLoop.length];
+    for (let i = 0; i < g.length; i++) {
+      const a = g[i], b = g[(i + 1) % g.length];
       const ax = (a[0] - lng) * mLng, ay = (a[1] - lat) * mLat;
       const bx = (b[0] - lng) * mLng, by = (b[1] - lat) * mLat;
       const d = segDist0(ax, ay, bx, by);
       if (d < bd) { bd = d; best = i; }
     }
-    if (best >= 0 && bd <= 2.5) { sel = best; styleEdges(); updatePanel(); }
+    if (best >= 0 && bd <= 3.0) { sel = best; styleEdges(); updatePanel(); }
   }
 
   function bindMapClick() {
