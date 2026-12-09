@@ -90,11 +90,16 @@ function drawAll() {
     S.drawn.push(v.entities.add({ polyline: { positions: closedHeights(foot, baseH + h), width: 2, material: Cesium.Color.fromCssColorString('#1e3a8a') } }));
     cx += cc[0]; cy += cc[1]; cn += 1;
   }
-  if (cn) {
-    try {
-      v.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(cx / cn, cy / cn, 420), orientation: { heading: 0, pitch: Cesium.Math.toRadians(-45), roll: 0 }, duration: 1.2 });
-    } catch (e) {}
-  }
+  try {
+    let mnx = 1e9, mny = 1e9, mxx = -1e9, mxy = -1e9;
+    for (const ring of S.parcels) { for (const p of ring) { if (p[0] < mnx) mnx = p[0]; if (p[0] > mxx) mxx = p[0]; if (p[1] < mny) mny = p[1]; if (p[1] > mxy) mxy = p[1]; } }
+    if (mnx < 1e9) {
+      const clon = (mnx + mxx) / 2, clat = (mny + mxy) / 2;
+      const spanM = Math.max((mxx - mnx) * 111000 * Math.cos(clat * Math.PI / 180), (mxy - mny) * 111000, 40);
+      const camH = Math.max(140, spanM * 2.0);
+      v.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(clon, clat, camH), orientation: { heading: 0, pitch: Cesium.Math.toRadians(-60), roll: 0 }, duration: 1.2 });
+    }
+  } catch (e) {}
 }
 
 function closedHeights(ring, h) {

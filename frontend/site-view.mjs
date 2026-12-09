@@ -30,6 +30,7 @@ try{
     const b2=document.createElement('button');b2.type='button';b2.textContent='2D 지도';b2.className='active';
     const b3=document.createElement('button');b3.type='button';b3.textContent='3D 뷰';
     bar.appendChild(b2);bar.appendChild(b3);const pk=$('.site-picker');if(pk){pk.insertBefore(bar,wrap3d);}else{wrap3d.insertBefore(bar,wrap3d.firstChild);}
+    setTimeout(function(){try{var pk2=$('.site-picker'),w2=$('.site-map-wrap'),bel=document.querySelector('.tj-2d3d');if(pk2&&w2){pk2.insertBefore(w2,pk2.firstChild);}if(pk2&&bel){pk2.insertBefore(bel,w2);}}catch(e){}},0);
     let mod3d=null,on3d=false;
     const setMode=three=>{on3d=three;b2.classList.toggle('active',!three);b3.classList.toggle('active',three);};
     b2.addEventListener('click',()=>{if(mod3d)mod3d.unmount();setMode(false);});
