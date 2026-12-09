@@ -78,6 +78,8 @@
         try { viewer = ws3d.viewer; } catch(e){}
         if(!viewer){ showBody('<p class="err">3D 뷰어 초기화 실패</p>'); return; }
         READY = true; var l=document.getElementById('load'); if(l) l.style.display='none'; setupClick();
+        var initQ = new URLSearchParams(location.search).get('q');
+        if(initQ){ var qi=document.getElementById('q'); if(qi) qi.value=initQ; loadScene(API+'/api/scene?q='+encodeURIComponent(initQ)); }
       };
       setTimeout(function(){ if(!READY){ var l=document.getElementById('load'); if(l) l.textContent='아직 로딩 중…'; } }, 8000);
     } catch(e){ var l=document.getElementById('load'); if(l) l.textContent='오류: '+(e&&e.message?e.message:e); }

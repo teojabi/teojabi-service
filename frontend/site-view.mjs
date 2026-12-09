@@ -21,6 +21,7 @@ export function mountSiteReview(root,{draft,onBack}) {
   // 각 단을 독립 열로 묶어 한쪽이 커져도 다른 쪽 카드가 함께 늘어나지 않게 한다.
   (()=>{const layout=$('.site-layout'),picker=$('.site-picker'),input=$('.site-input-card');if(!layout||!picker||!input)return;const primary=document.createElement('div');primary.className='site-col site-col-primary';const aside=document.createElement('div');aside.className='site-col site-col-aside';layout.insertBefore(primary,picker);primary.append(picker);layout.append(aside);aside.append(input);})();
   const clearSummary=()=>{$('.site-input-summary').hidden=true;$('.site-input-error').textContent='';};
+try{const s3d=document.createElement('button');s3d.type='button';s3d.className='outline';s3d.style.cssText='margin:10px 0;font-weight:700';s3d.textContent='3D로 신축 검토';s3d.onclick=()=>{const arr=[...selected.values()];if(!arr.length){alert('필지를 선택하면 3D 검토로 이동합니다.');return;}const f=arr[0];const q=(f.properties&&f.properties.address)||f.id;window.open('./massing3d.html?q='+encodeURIComponent(q),'_blank');};const sc=$('.site-input-card');if(sc)sc.insertBefore(s3d,sc.firstChild);}catch(e){}
   $('#site-search').before($('.site-map-wrap'));
   const areaText=m2=>`${(Number(m2)*(draft.areaUnit==='pyeong'?121/400:1)).toLocaleString('ko-KR',{maximumFractionDigits:2})}${draft.areaUnit==='pyeong'?'평':'㎡'}`;
   const estimate=()=>constructionEstimate(draft.fields,draft.unitCost);
