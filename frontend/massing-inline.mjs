@@ -24,10 +24,8 @@ function optimizeViewer(v) {
   if (!v) return;
   try {
     const sc = v.scene;
-    try { if (typeof v.resolutionScale === 'number') v.resolutionScale = 0.9; } catch (e) {}
-    try { if ('resolutionScale' in sc) sc.resolutionScale = 0.9; } catch (e) {}
-    try { sc.globe.maximumScreenSpaceError = 8; } catch (e) {}
-    try { if (sc.screenSpaceCameraController) sc.screenSpaceCameraController.maximumZoomDistance = 2500; } catch (e) {}
+    try { if (typeof v.resolutionScale === 'number') v.resolutionScale = 1.0; } catch (e) {}
+    try { if ('resolutionScale' in sc) sc.resolutionScale = 1.0; } catch (e) {}
     try { sc.globe.enableLighting = false; } catch (e) {}
     try { sc.globe.showGroundAtmosphere = false; } catch (e) {}
     try { sc.fog.enabled = false; } catch (e) {}
@@ -42,7 +40,7 @@ function optimizeViewer(v) {
       for (let i = 0; i < prims.length; i++) {
         const p = prims.get(i);
         if (p && typeof Cesium !== 'undefined' && p instanceof Cesium.Cesium3DTileset) {
-          if (typeof p.maximumScreenSpaceError === 'number') p.maximumScreenSpaceError = 32;
+          if (typeof p.maximumScreenSpaceError === 'number') p.maximumScreenSpaceError = 16;
           try { p.preloadWhenHidden = false; } catch (e) {}
         }
       }
@@ -340,30 +338,54 @@ function restoreFeatures() {
   try { if (S.viewer) S.viewer.scene.requestRender(); } catch (e) {}
 }
 
+function pointInRing(ring, x, y) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1];
+    if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) inside = !inside;
+  }
+  return inside;
+}
+
 function hideSelectedBuilding() {
   const v = S.viewer;
   if (!v || !S.hideSel) return;
+  if (typeof Cesium === 'undefined') return;
+  const C = Cesium;
   const scene = v.scene;
   restoreFeatures();
   const saved = [];
   for (const d of S.drawn) { try { if (typeof d.show !== 'undefined') { saved.push([d, d.show]); d.show = false; } } catch (e) {} }
   const found = [];
+  const add = function (pk) {
+    if (!pk) return;
+    try {
+      if ((C.Cesium3DTileFeature && pk instanceof C.Cesium3DTileFeature) || (C.Cesium3DTilePointFeature && pk instanceof C.Cesium3DTilePointFeature)) {
+        if (found.indexOf(pk) < 0) found.push(pk);
+      }
+    } catch (e) {}
+  };
+  const cw = scene.canvas.clientWidth, ch = scene.canvas.clientHeight;
   for (const ring of S.parcels) {
     if (!ring || ring.length < 3) continue;
+    let mnx = 1e9, mny = 1e9, mxx = -1e9, mxy = -1e9;
+    for (const p of ring) { if (p[0] < mnx) mnx = p[0]; if (p[0] > mxx) mxx = p[0]; if (p[1] < mny) mny = p[1]; if (p[1] > mxy) mxy = p[1]; }
     const c = centroid(ring);
     let baseH = 0;
-    try { const gh = v.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(c[0], c[1])); if (gh != null && isFinite(gh)) baseH = gh; } catch (e) {}
-    const pts = [[c[0], c[1]]];
-    const step = Math.max(1, Math.floor(ring.length / 8));
-    for (let i = 0; i < ring.length; i += step) pts.push([c[0] + (ring[i][0] - c[0]) * 0.55, c[1] + (ring[i][1] - c[1]) * 0.55]);
-    for (const pt of pts) {
-      try {
-        const w = Cesium.SceneTransforms.wgs84ToWindowCoordinates(scene, Cesium.Cartesian3.fromDegrees(pt[0], pt[1], baseH + 3));
-        if (!w) continue;
-        if (w.x < 0 || w.y < 0 || w.x > scene.canvas.clientWidth || w.y > scene.canvas.clientHeight) continue;
-        const picked = scene.pick(new Cesium.Cartesian2(w.x, w.y));
-        if (picked && picked instanceof Cesium.Cesium3DTileFeature && found.indexOf(picked) < 0) found.push(picked);
-      } catch (e) {}
+    try { const gh = scene.globe.getHeight(C.Cartographic.fromDegrees(c[0], c[1])); if (gh != null && isFinite(gh)) baseH = gh; } catch (e) {}
+    for (let gx = 0; gx <= 2; gx++) {
+      for (let gy = 0; gy <= 2; gy++) {
+        const lng = mnx + (mxx - mnx) * (gx / 2), lat = mny + (mxy - mny) * (gy / 2);
+        if (!pointInRing(ring, lng, lat)) continue;
+        for (const alt of [2, 8, 16]) {
+          try {
+            const w = C.SceneTransforms.wgs84ToWindowCoordinates(scene, C.Cartesian3.fromDegrees(lng, lat, baseH + alt));
+            if (!w || w.x < 0 || w.y < 0 || w.x > cw || w.y > ch) continue;
+            const picks = scene.drillPick(new C.Cartesian2(w.x, w.y));
+            if (picks) for (const pk of picks) add(pk);
+          } catch (e) {}
+        }
+      }
     }
   }
   for (const pair of saved) { try { pair[0].show = pair[1]; } catch (e) {} }
@@ -414,6 +436,7 @@ function buildOverlay(wrap) {
     optimizeViewer(S.viewer);
     hideLabels(S.viewer);
     if (!window.__tjHideLabelsTimer) { window.__tjHideLabelsTimer = setInterval(function () { try { hideLabels(S.viewer); } catch (e) {} }, 3000); }
+    try { S.viewer.scene.camera.moveEnd.addEventListener(function () { if (S.hideSel) { setTimeout(function () { try { hideSelectedBuilding(); } catch (e) {} }, 250); } }); } catch (e) {}
     setTimeout(function () { try { optimizeViewer(S.viewer); } catch (e) {} }, 1200);
     setTimeout(function () { try { optimizeViewer(S.viewer); } catch (e) {} }, 3500);
     drawAll(true);
