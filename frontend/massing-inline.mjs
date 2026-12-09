@@ -25,7 +25,7 @@ function scaleRing(ring, f) { const c = centroid(ring); return ring.map(p => [c[
 function flat(ring) { const a = []; for (let i = 0; i < ring.length; i++) a.push(ring[i][0], ring[i][1]); return a; }
 function closedHeights(ring, h) { const a = []; for (let i = 0; i < ring.length; i++) a.push(ring[i][0], ring[i][1], h); a.push(ring[0][0], ring[0][1], h); return Cesium.Cartesian3.fromDegreesArrayHeights(a); }
 
-function unionLoops(rings, r) {
+export function unionLoops(rings, r) {
   r = r || 6;
   const ck = p => Number(p[0]).toFixed(r) + ',' + Number(p[1]).toFixed(r);
   const cnt = new Map(), edges = [], coordOf = new Map();
@@ -70,6 +70,50 @@ function unionLoops(rings, r) {
     if (loop.length >= 4) loops.push(loop);
   }
   return loops;
+}
+
+export function ringAreaM2(ring, cxg, cyg) {
+  const mLat = 111320, mLng = 111320 * Math.cos(cyg * Math.PI / 180);
+  let a = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const p = ring[i], q = ring[(i + 1) % ring.length];
+    const x1 = (p[0] - cxg) * mLng, y1 = (p[1] - cyg) * mLat;
+    const x2 = (q[0] - cxg) * mLng, y2 = (q[1] - cyg) * mLat;
+    a += x1 * y2 - x2 * y1;
+  }
+  return Math.abs(a) / 2;
+}
+
+export function insetLoop(loop, s, cxg, cyg) {
+  const mLat = 111320, mLng = 111320 * Math.cos(cyg * Math.PI / 180);
+  const pts = [];
+  for (const p of loop) pts.push({ x: (p[0] - cxg) * mLng, y: (p[1] - cyg) * mLat });
+  const n0 = pts.length;
+  if (n0 > 1) { const a = pts[0], b = pts[n0 - 1]; if (Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) < 1e-6) pts.pop(); }
+  const n = pts.length;
+  if (n < 3) return null;
+  let A = 0;
+  for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n]; A += a.x * b.y - b.x * a.y; }
+  const ccw = A > 0;
+  const L = [];
+  for (let i = 0; i < n; i++) {
+    const a = pts[i], b = pts[(i + 1) % n];
+    let dx = b.x - a.x, dy = b.y - a.y; const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
+    const nx = ccw ? -dy : dy, ny = ccw ? dx : -dx;
+    L.push({ px: a.x + nx * s, py: a.y + ny * s, dx, dy });
+  }
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const f = L[(i - 1 + n) % n], e = L[i];
+    const den = f.dx * e.dy - f.dy * e.dx;
+    if (Math.abs(den) < 1e-9) { out.push([e.px, e.py]); continue; }
+    const t = ((e.px - f.px) * e.dy - (e.py - f.py) * e.dx) / den;
+    out.push([f.px + t * f.dx, f.py + t * f.dy]);
+  }
+  let A2 = 0;
+  for (let i = 0; i < n; i++) { const a = out[i], b = out[(i + 1) % n]; A2 += a[0] * b[1] - b[0] * a[1]; }
+  if ((A2 > 0) !== ccw || Math.abs(A2) < 1) return null;
+  return out.map(q => [cxg + q[0] / mLng, cyg + q[1] / mLat]);
 }
 
 export async function mount(wrap, parcels, opts) {
@@ -192,9 +236,24 @@ function drawAll(fly) {
   try { const gh = v.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(cxg, cyg)); if (gh != null && isFinite(gh)) mbase = gh; } catch (e) {}
   mbase += 0.4;
   const massCol = '#2f6bff', edgeCol = '#1e3a8a';
+  const setback = Math.max(0, Number(S.opts.setback) || 0);
+  const feet = [];
   for (const loop of loops) {
-    const foot = loop.map(p => [cxg + (p[0] - cxg) * scaleF, cyg + (p[1] - cyg) * scaleF]);
-    if (foot.length < 3) continue;
+    let foot = null;
+    if (setback > 0) foot = insetLoop(loop, setback, cxg, cyg);
+    if (!foot) foot = loop.map(p => [cxg + (p[0] - cxg) * scaleF, cyg + (p[1] - cyg) * scaleF]);
+    if (foot && foot.length >= 3) feet.push(foot);
+  }
+  if (setback > 0 && feet.length) {
+    const totalA = loops.reduce((s, l) => s + ringAreaM2(l, cxg, cyg), 0);
+    const allowed = totalA * bcr / 100;
+    const insetA = feet.reduce((s, f) => s + ringAreaM2(f, cxg, cyg), 0);
+    if (insetA > allowed && insetA > 0) {
+      const f = Math.sqrt(allowed / insetA);
+      for (const foot of feet) { for (let i = 0; i < foot.length; i++) foot[i] = [cxg + (foot[i][0] - cxg) * f, cyg + (foot[i][1] - cyg) * f]; }
+    }
+  }
+  for (const foot of feet) {
     S.drawn.push(v.entities.add({ polygon: { hierarchy: Cesium.Cartesian3.fromDegreesArray(flat(foot)), height: mbase, extrudedHeight: mbase + h, material: Cesium.Color.fromCssColorString(massCol).withAlpha(0.72) } }));
     S.drawn.push(v.entities.add({ polyline: { positions: closedHeights(foot, mbase + h), width: 2, material: Cesium.Color.fromCssColorString(edgeCol) } }));
   }
