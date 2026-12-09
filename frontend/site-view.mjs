@@ -211,11 +211,15 @@ try{
       map.fitBounds(bounds,{top:50,right:50,bottom:50,left:50});
     }
   }
+  function pRings(f){try{const g=f&&f.geometry;if(!g)return[];if(g.type==='Polygon')return g.coordinates;if(g.type==='MultiPolygon'){const o=[];for(const poly of g.coordinates)for(const r of poly)o.push(r);return o;}return[];}catch(e){return[];}}
+  function ptSeg(px,py,ax,ay,bx,by){const dx=bx-ax,dy=by-ay;const l2=dx*dx+dy*dy;let t=l2?((px-ax)*dx+(py-ay)*dy)/l2:0;if(t<0)t=0;else if(t>1)t=1;return Math.hypot(px-(ax+t*dx),py-(ay+t*dy));}
+  function ringsTouch(ra,rb,tol){if(!ra||!rb)return false;for(let i=0;i<ra.length-1;i++){const ax=ra[i][0],ay=ra[i][1],bx=ra[i+1][0],by=ra[i+1][1];for(let j=0;j<rb.length-1;j++){const cx=rb[j][0],cy=rb[j][1],dx=rb[j+1][0],dy=rb[j+1][1];if(Math.min(ptSeg(ax,ay,cx,cy,dx,dy),ptSeg(bx,by,cx,cy,dx,dy),ptSeg(cx,cy,ax,ay,bx,by),ptSeg(dx,dy,ax,ay,bx,by))<=tol)return true;}}return false;}
+  function touchesSelection(feature){const ra=pRings(feature);for(const sel of selected.values()){const rb=pRings(sel);for(const a of ra)for(const b of rb)if(ringsTouch(a,b,2e-6))return true;}return false;}
   function toggle(pnu,{fit=false}={}) {
     if(restoring)return;
     const feature=features.find(f=>f.id===pnu);if(!feature)return;
     if(selected.has(pnu))selected.delete(pnu);
-    else if(selected.size<20)selected.set(pnu,feature);
+    else if(selected.size<20){if(selected.size===0||touchesSelection(feature)){selected.set(pnu,feature);}else{selected.clear();selected.set(pnu,feature);}}
     else {$('.site-search-status').textContent='한 번에 최대 20개 필지를 선택할 수 있어요.';return;}
     if(draft.areaSelectionKey&&draft.areaSelectionKey!==[...selected.keys()].sort().join(',')) {
       draft.fields.landArea='';draft.areaSelectionKey=null;draft.areaSource='선택 변경 · 공부상 면적 다시 적용';

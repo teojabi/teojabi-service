@@ -25,6 +25,53 @@ function scaleRing(ring, f) { const c = centroid(ring); return ring.map(p => [c[
 function flat(ring) { const a = []; for (let i = 0; i < ring.length; i++) a.push(ring[i][0], ring[i][1]); return a; }
 function closedHeights(ring, h) { const a = []; for (let i = 0; i < ring.length; i++) a.push(ring[i][0], ring[i][1], h); a.push(ring[0][0], ring[0][1], h); return Cesium.Cartesian3.fromDegreesArrayHeights(a); }
 
+function unionLoops(rings, r) {
+  r = r || 6;
+  const ck = p => Number(p[0]).toFixed(r) + ',' + Number(p[1]).toFixed(r);
+  const cnt = new Map(), edges = [], coordOf = new Map();
+  for (const ring of rings) {
+    if (!ring || ring.length < 3) continue;
+    const rr = ring.slice();
+    if (ck(rr[0]) !== ck(rr[rr.length - 1])) rr.push(rr[0]);
+    for (let i = 0; i < rr.length - 1; i++) {
+      const a = rr[i], b = rr[i + 1], ka = ck(a), kb = ck(b);
+      if (ka === kb) continue;
+      coordOf.set(ka, [Number(a[0]), Number(a[1])]);
+      coordOf.set(kb, [Number(b[0]), Number(b[1])]);
+      const key = ka < kb ? ka + '|' + kb : kb + '|' + ka;
+      cnt.set(key, (cnt.get(key) || 0) + 1);
+      edges.push({ ka, kb, key });
+    }
+  }
+  const kept = edges.filter(e => cnt.get(e.key) === 1);
+  kept.forEach((e, i) => { e.idx = i; });
+  const vAdj = new Map();
+  for (const e of kept) {
+    if (!vAdj.has(e.ka)) vAdj.set(e.ka, []);
+    if (!vAdj.has(e.kb)) vAdj.set(e.kb, []);
+    vAdj.get(e.ka).push({ e, other: e.kb });
+    vAdj.get(e.kb).push({ e, other: e.ka });
+  }
+  const used = new Set(), loops = [];
+  for (const e0 of kept) {
+    if (used.has(e0.idx)) continue;
+    const startKey = e0.ka;
+    const loop = [coordOf.get(startKey)];
+    used.add(e0.idx);
+    let cur = e0.kb, guard = 0;
+    loop.push(coordOf.get(cur));
+    while (cur !== startKey && guard++ < 100000) {
+      const cands = (vAdj.get(cur) || []).filter(x => !used.has(x.e.idx));
+      if (!cands.length) break;
+      used.add(cands[0].e.idx);
+      cur = cands[0].other;
+      loop.push(coordOf.get(cur));
+    }
+    if (loop.length >= 4) loops.push(loop);
+  }
+  return loops;
+}
+
 export async function mount(wrap, parcels, opts) {
   S.parcels = Array.isArray(parcels) ? parcels.filter(r => r && r.length >= 3) : [];
   S.opts = Object.assign({}, opts || {});
@@ -131,17 +178,25 @@ function drawAll(fly) {
     S.drawn.push(v.entities.add({ polyline: { positions: Cesium.Cartesian3.fromDegreesArray(closed), width: 3.5, material: Cesium.Color.fromCssColorString('#1d4ed8'), clampToGround: true } }));
     const parcelPoly = v.entities.add({ polygon: { hierarchy: Cesium.Cartesian3.fromDegreesArray(f), material: Cesium.Color.fromCssColorString('#3b82f6').withAlpha(0.16), classificationType: Cesium.ClassificationType.TERRAIN } });
     S.drawn.push(parcelPoly); if (!focus) focus = parcelPoly;
-    const foot = scaleRing(ring, Math.sqrt(bcr / 100));
-    const floors = Math.max(1, Number(S.opts.floors) || Math.floor(far / Math.max(bcr, 1)));
-    const h = floors * FLOOR_H;
-    const massCol = '#2f6bff';
-    const edgeCol = '#1e3a8a';
-    const cc = centroid(ring);
-    let baseH = 0;
-    try { const gh = v.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(cc[0], cc[1])); if (gh != null && isFinite(gh)) baseH = gh; } catch (e) {}
-    baseH += 0.4;
-    S.drawn.push(v.entities.add({ polygon: { hierarchy: Cesium.Cartesian3.fromDegreesArray(flat(foot)), height: baseH, extrudedHeight: baseH + h, material: Cesium.Color.fromCssColorString(massCol).withAlpha(0.72) } }));
-    S.drawn.push(v.entities.add({ polyline: { positions: closedHeights(foot, baseH + h), width: 2, material: Cesium.Color.fromCssColorString(edgeCol) } }));
+  }
+  const scaleF = Math.sqrt(bcr / 100);
+  const floors = Math.max(1, Number(S.opts.floors) || Math.floor(far / Math.max(bcr, 1)));
+  const h = floors * FLOOR_H;
+  let gx = 0, gy = 0, gc = 0;
+  for (const ring of S.parcels) { for (const p of ring) { gx += p[0]; gy += p[1]; gc++; } }
+  const cxg = gc ? gx / gc : 0, cyg = gc ? gy / gc : 0;
+  const exact = S.parcels.filter(r => r && r.length >= 3);
+  let loops = exact.length > 1 ? unionLoops(exact, 6) : [];
+  if (!loops.length) loops = exact.map(r => r.slice());
+  let mbase = 0;
+  try { const gh = v.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(cxg, cyg)); if (gh != null && isFinite(gh)) mbase = gh; } catch (e) {}
+  mbase += 0.4;
+  const massCol = '#2f6bff', edgeCol = '#1e3a8a';
+  for (const loop of loops) {
+    const foot = loop.map(p => [cxg + (p[0] - cxg) * scaleF, cyg + (p[1] - cyg) * scaleF]);
+    if (foot.length < 3) continue;
+    S.drawn.push(v.entities.add({ polygon: { hierarchy: Cesium.Cartesian3.fromDegreesArray(flat(foot)), height: mbase, extrudedHeight: mbase + h, material: Cesium.Color.fromCssColorString(massCol).withAlpha(0.72) } }));
+    S.drawn.push(v.entities.add({ polyline: { positions: closedHeights(foot, mbase + h), width: 2, material: Cesium.Color.fromCssColorString(edgeCol) } }));
   }
   if (fly !== false && S.parcels.length) {
     let mnx = 1e9, mny = 1e9, mxx = -1e9, mxy = -1e9;
