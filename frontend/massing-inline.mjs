@@ -103,8 +103,8 @@ function drawAll(fly) {
     const clat = (mny + mxy) / 2, clon = (mnx + mxx) / 2;
     const spanM = Math.max((mxx - mnx) * 111000 * Math.cos(clat * Math.PI / 180), (mxy - mny) * 111000, 25);
     let baseH = 0; try { const gh = v.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(clon, clat)); if (gh != null && isFinite(gh)) baseH = gh; } catch (e) {}
-    const D = Math.max(35, Math.min(600, spanM * 0.6 + 15));
-    const pitchDeg = 58;
+    const D = Math.max(22, Math.min(600, spanM * 0.35 + 8));
+    const pitchDeg = 60;
     const H = D * Math.tan(pitchDeg * Math.PI / 180);
     const dLat = D / 111000;
     try { v.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(clon, clat - dLat, baseH + H), orientation: { heading: 0, pitch: Cesium.Math.toRadians(-pitchDeg), roll: 0 }, duration: 1.2 }); } catch (e) {}
