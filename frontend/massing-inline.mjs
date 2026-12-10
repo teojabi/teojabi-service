@@ -461,7 +461,7 @@ function buildOverlay(wrap) {
   inner.style.cssText = 'position:absolute;inset:0';
   ov.appendChild(inner);
   const cov = document.createElement('div');
-  cov.style.cssText = 'position:absolute;inset:0;z-index:10;background:#aab3bf;display:flex;align-items:center;justify-content:center;color:#334155;font:600 13px "Pretendard","Noto Sans KR","Malgun Gothic",sans-serif';
+  cov.style.cssText = 'position:absolute;inset:0;z-index:10;background:#3b434d;display:flex;align-items:center;justify-content:center;color:#e5e7eb;font:600 13px "Pretendard","Noto Sans KR","Malgun Gothic",sans-serif';
   cov.textContent = '3D 불러오는 중...';
   ov.appendChild(cov);
   S.cover = cov;
