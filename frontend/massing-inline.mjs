@@ -546,9 +546,12 @@ function drawAll(fly) {
     const pitchDeg = 30;
     const H = Math.max(70, spanM * 0.9);
     const D = H / Math.tan(pitchDeg * Math.PI / 180);
-    const dLat = D / 111000;
-    const dest = Cesium.Cartesian3.fromDegrees(clon, clat - dLat, baseH + H);
-    const orient = { heading: 0, pitch: Cesium.Math.toRadians(-pitchDeg), roll: 0 };
+    const headDeg = 45;
+    const hr = headDeg * Math.PI / 180;
+    const dLat = (D * Math.cos(hr)) / 111000;
+    const dLng = (D * Math.sin(hr)) / (111320 * Math.cos(clat * Math.PI / 180));
+    const dest = Cesium.Cartesian3.fromDegrees(clon - dLng, clat - dLat, baseH + H);
+    const orient = { heading: Cesium.Math.toRadians(headDeg), pitch: Cesium.Math.toRadians(-pitchDeg), roll: 0 };
     if (S.jump) { S.jump = false; try { v.camera.setView({ destination: dest, orientation: orient }); } catch (e) {} }
     else { try { v.camera.flyTo({ destination: dest, orientation: orient, duration: 1.2 }); } catch (e) {} }
   }
