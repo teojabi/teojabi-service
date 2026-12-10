@@ -18,7 +18,7 @@ function loadSDK() {
   return sdkPromise;
 }
 
-const S = { inited: false, overlay: null, map: null, viewer: null, parcels: [], opts: {}, drawn: [], hideSel: false, hiddenFeatures: [], _hidT: null, massFoot: null, massH: null, massCanvas: null, massWrap: null };
+const S = { inited: false, overlay: null, map: null, viewer: null, parcels: [], opts: {}, drawn: [], hideSel: false, hiddenFeatures: [], _hidT: null, massFoot: null, massH: null, massCanvas: null, massWrap: null, jump: true };
 
 function optimizeViewer(v) {
   if (!v) return;
@@ -478,6 +478,7 @@ function buildOverlay(wrap) {
   window.vw.ws3dInitCallBack = function () {
     try { S.viewer = window.ws3d.viewer; } catch (e) {}
     S.inited = true;
+    S.jump = true;
     optimizeViewer(S.viewer);
     hideLabels(S.viewer);
     if (!window.__tjHideLabelsTimer) { window.__tjHideLabelsTimer = setInterval(function () { try { hideLabels(S.viewer); } catch (e) {} }, 3000); }
@@ -486,7 +487,7 @@ function buildOverlay(wrap) {
     setTimeout(function () { try { optimizeViewer(S.viewer); } catch (e) {} }, 3500);
     drawAll(true);
     if (S.hideSel) { clearTimeout(S._hidT); S._hidT = setTimeout(hideSelectedBuilding, 1500); }
-    setTimeout(function () { try { drawAll(true); } catch (e) {} }, 700);
+    setTimeout(function () { try { drawAll(false); } catch (e) {} }, 700);
     [1500, 3000, 5000].forEach(function (t) { setTimeout(function () { try { drawAll(false); } catch (e) {} }, t); });
   };
   try {
@@ -540,6 +541,9 @@ function drawAll(fly) {
     const H = Math.max(70, spanM * 0.9);
     const D = H / Math.tan(pitchDeg * Math.PI / 180);
     const dLat = D / 111000;
-    try { v.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(clon, clat - dLat, baseH + H), orientation: { heading: 0, pitch: Cesium.Math.toRadians(-pitchDeg), roll: 0 }, duration: 1.2 }); } catch (e) {}
+    const dest = Cesium.Cartesian3.fromDegrees(clon, clat - dLat, baseH + H);
+    const orient = { heading: 0, pitch: Cesium.Math.toRadians(-pitchDeg), roll: 0 };
+    if (S.jump) { S.jump = false; try { v.camera.setView({ destination: dest, orientation: orient }); } catch (e) {} }
+    else { try { v.camera.flyTo({ destination: dest, orientation: orient, duration: 1.2 }); } catch (e) {} }
   }
 }
