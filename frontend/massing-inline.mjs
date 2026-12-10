@@ -18,7 +18,7 @@ function loadSDK() {
   return sdkPromise;
 }
 
-const S = { inited: false, overlay: null, map: null, viewer: null, parcels: [], opts: {}, drawn: [], hideSel: false, hiddenFeatures: [], _hidT: null, massFoot: null, massH: null, massCanvas: null, massWrap: null, jump: true, cover: null, tone: 1, toneCtl: null, tonePanel: null };
+const S = { inited: false, overlay: null, map: null, viewer: null, parcels: [], opts: {}, drawn: [], hideSel: false, hiddenFeatures: [], _hidT: null, massFoot: null, massH: null, massCanvas: null, massWrap: null, jump: true, cover: null, tone: 0, toneCtl: null, tonePanel: null };
 
 function optimizeViewer(v) {
   if (!v) return;
@@ -475,10 +475,10 @@ function buildOverlay(wrap) {
   window.__tjSetTone = function (v) { S.tone = Math.max(0, Math.min(1, Number(v))); applyTone(); };
   try { if (typeof window.__tj3dTone === 'number') S.tone = window.__tj3dTone; } catch (e) {}
   var tp = document.createElement('div');
-  tp.style.cssText = 'position:absolute;left:8px;bottom:8px;z-index:26;display:none;align-items:center;gap:3px;background:var(--card,#fff);border:1px solid var(--line,#ddd);border-radius:8px;padding:2px 5px;box-shadow:0 2px 8px rgba(0,0,0,.15);font:600 11px "Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;color:var(--text,#222)';
+  tp.style.cssText = 'position:absolute;left:8px;bottom:8px;z-index:26;display:none;align-items:center;gap:2px;background:var(--card,#fff);border:1px solid var(--line,#ddd);border-radius:8px;padding:2px 4px;box-shadow:0 2px 8px rgba(0,0,0,.15);font:600 11px "Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;color:var(--text,#222)';
   var lab = document.createElement('span'); lab.textContent = '톤';
   var tr = document.createElement('input'); tr.type = 'range'; tr.min = '1'; tr.max = '3'; tr.step = '1';
-  tr.style.cssText = 'width:46px;margin:0 -2px;accent-color:var(--primary,#2563eb)';
+  tr.style.cssText = 'width:40px;margin:0 -2px;accent-color:var(--primary,#2563eb)';
   var initIdx = (S.tone == null ? 1 : S.tone) >= 0.75 ? 3 : ((S.tone >= 0.25) ? 2 : 1);
   tr.value = String(initIdx);
   tr.addEventListener('input', function () { S.tone = (Number(tr.value) - 1) / 2; applyTone(); });
