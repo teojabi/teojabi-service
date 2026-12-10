@@ -18,7 +18,7 @@ function loadSDK() {
   return sdkPromise;
 }
 
-const S = { inited: false, overlay: null, map: null, viewer: null, parcels: [], opts: {}, drawn: [], hideSel: false, hiddenFeatures: [], _hidT: null, massFoot: null, massH: null, massCanvas: null, massWrap: null, jump: true, cover: null };
+const S = { inited: false, overlay: null, map: null, viewer: null, parcels: [], opts: {}, drawn: [], hideSel: false, hiddenFeatures: [], _hidT: null, massFoot: null, massH: null, massCanvas: null, massWrap: null, jump: true, cover: null, tone: 1 };
 
 function optimizeViewer(v) {
   if (!v) return;
@@ -452,6 +452,12 @@ function drawMass2D() {
   for (let i = 0; i < foot.length; i++) { ctx.beginPath(); ctx.moveTo(bots[i].x, bots[i].y); ctx.lineTo(tops[i].x, tops[i].y); ctx.stroke(); }
 }
 
+function applyTone() {
+  const ov = S.overlay; if (!ov) return;
+  const L = Math.max(0, Math.min(1, S.tone == null ? 1 : S.tone));
+  ov.style.filter = 'saturate(' + (1 - 0.5 * L).toFixed(3) + ') contrast(' + (1 - 0.18 * L).toFixed(3) + ') brightness(' + (1 + 0.06 * L).toFixed(3) + ')';
+}
+
 function buildOverlay(wrap) {
   const ov = document.createElement('div');
   ov.style.cssText = 'position:absolute;inset:0;z-index:20;background:#eef2f8;filter:saturate(0.5) contrast(0.82) brightness(1.06)';
@@ -465,6 +471,13 @@ function buildOverlay(wrap) {
   cov.textContent = '3D 불러오는 중...';
   ov.appendChild(cov);
   S.cover = cov;
+  ov.addEventListener('wheel', function (e) {
+    if (!S.overlay || S.overlay.style.display === 'none') return;
+    e.preventDefault(); e.stopPropagation();
+    var step = 0.05 * (e.deltaY < 0 ? 1 : -1);
+    S.tone = Math.max(0, Math.min(1, (S.tone == null ? 1 : S.tone) + step));
+    applyTone();
+  }, { passive: false, capture: true });
   (wrap || document.body).appendChild(ov);
   S.overlay = ov;
   let iLon = 126.978, iLat = 37.5665, iAlt = 700;
