@@ -123,6 +123,17 @@ def premium_floor_area(cur, premium, address):
     match = cur.fetchone()
     return (float(match['연면적']), str(match['매물번호'])) if match and match['연면적'] else (None, None)
 
+def read_hidden_ids():
+    """관리자가 삭제한 매물 ID. 스냅샷 생성 단계에서도 제외해 다시 살아나지 않게 한다."""
+    remote = os.getenv('TEOJABI_DATA_SOURCE') in ('supabase', 'remote')
+    path = ROOT / ('.local/supabase' if remote else '.local') / 'curation-hidden.json'
+    try:
+        data = json.loads(path.read_text(encoding='utf-8'))
+        return set(data.get('ids') or [])
+    except (FileNotFoundError, json.JSONDecodeError):
+        return set()
+
+
 def prepare():
     remote=os.getenv('TEOJABI_DATA_SOURCE') in ('supabase','remote')
     premiums = [] if remote else json.loads((ROOT / '.local/original-properties.json').read_text(encoding='utf-8-sig'))
@@ -201,9 +212,12 @@ def prepare():
                 analysis_index={r['listing_id']:{'analysis':r['analysis'] or '','images':r['images'] or []} for r in cur.fetchall()}
             except Exception:
                 analysis_index={}
+    hidden = read_hidden_ids()
+    if hidden:
+        rows = [row for row in rows if row['id'] not in hidden]
     output={'source':'selected-preview-v1','observedAt':datetime.now(timezone.utc).isoformat(),
-            'curatedCount':len(automatic)+sum(1 for r in manual if (r['snapshot'].get('teojabiPick') or {}).get('status')!='published'),
-            'existingCount':len(premiums)+sum(1 for r in manual if (r['snapshot'].get('teojabiPick') or {}).get('status')=='published'),'rows':rows}
+            'curatedCount':sum(1 for r in rows if r.get('cohort')=='curated'),
+            'existingCount':sum(1 for r in rows if r.get('cohort')=='existing'),'rows':rows}
     for row in rows:
         row['teojabiNo']=numbers.get(row['id']) or row.get('teojabiNo')
         item=analysis_index.get(row['id'])

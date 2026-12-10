@@ -523,6 +523,10 @@ createServer(async (request, response) => {
           ['-X','utf8',join(root,'automation/prepare_selected_preview.py')],{windowsHide:true,timeout:180000,maxBuffer:32*1024*1024,encoding:'utf8'});
         catalogPromise=zoningPromise=developmentPromise=normalizedCatalogPromise=null;catalogVersion=0;
       }
+      // 삭제 직후 관리자 화면이 예전 스냅샷을 다시 읽어 '살아나는' 일이 없도록 스냅샷 재생성을 기다린다.
+      if(request.method==='POST'&&result.status==='deleted'&&['delete','bulk_delete'].includes(input?.action)){
+        try{await curationRefreshQueue;}catch{}
+      }
       if(request.method==='POST'){registeredSnapshotCache=null;registeredSnapshotCachedAt=0;sourceSnapshotCache=null;sourceSnapshotCachedAt=0;}
       if(operation==='sources'){sourceSnapshotCache=null;sourceSnapshotCachedAt=0;}
       send(response,request,result,result.status==='conflict'?409:result.status==='invalid'?400:200);
