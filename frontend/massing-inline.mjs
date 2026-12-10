@@ -493,7 +493,7 @@ function buildOverlay(wrap) {
     drawAll(true);
     if (S.hideSel) { clearTimeout(S._hidT); S._hidT = setTimeout(hideSelectedBuilding, 1500); }
     setTimeout(function () { try { drawAll(false); } catch (e) {} }, 700);
-    setTimeout(function () { try { if (S.cover) S.cover.style.display = 'none'; } catch (e) {} }, 700);
+    setTimeout(function () { try { if (S.cover) S.cover.style.display = 'none'; } catch (e) {} }, 300);
     [1500, 3000, 5000].forEach(function (t) { setTimeout(function () { try { drawAll(false); } catch (e) {} }, t); });
   };
   try {
