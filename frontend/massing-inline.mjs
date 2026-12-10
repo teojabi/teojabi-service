@@ -478,7 +478,7 @@ function buildOverlay(wrap) {
   var tp = document.createElement('div');
   tp.style.cssText = 'position:absolute;left:8px;bottom:8px;z-index:26;display:none;align-items:center;gap:4px;background:var(--card,#fff);border:1px solid var(--line,#ddd);border-radius:8px;padding:3px 6px;box-shadow:0 2px 8px rgba(0,0,0,.15);font:600 11px "Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;color:var(--text,#222)';
   var lab = document.createElement('span'); lab.textContent = '톤';
-  var tr = document.createElement('input'); tr.type = 'range'; tr.min = '1'; tr.max = '3'; tr.step = '1'; tr.className = 'tj-tone-range'; tr.style.width = '22px'; tr.style.margin = '0';
+  var tr = document.createElement('input'); tr.type = 'range'; tr.min = '1'; tr.max = '3'; tr.step = '1'; tr.className = 'tj-tone-range'; tr.style.width = '22px'; tr.style.minWidth = '0'; tr.style.flex = '0 0 22px'; tr.style.margin = '0';
   var initIdx = (S.tone == null ? 1 : S.tone) >= 0.75 ? 3 : ((S.tone >= 0.25) ? 2 : 1);
   tr.value = String(initIdx);
   tr.addEventListener('input', function () { S.tone = (Number(tr.value) - 1) / 2; applyTone(); });
