@@ -18,7 +18,7 @@ function loadSDK() {
   return sdkPromise;
 }
 
-const S = { inited: false, overlay: null, map: null, viewer: null, parcels: [], opts: {}, drawn: [], hideSel: false, hiddenFeatures: [], _hidT: null, massFoot: null, massH: null, massCanvas: null, massWrap: null, jump: true, cover: null, tone: 1, toneCtl: null };
+const S = { inited: false, overlay: null, map: null, viewer: null, parcels: [], opts: {}, drawn: [], hideSel: false, hiddenFeatures: [], _hidT: null, massFoot: null, massH: null, massCanvas: null, massWrap: null, jump: true, cover: null, tone: 1, toneCtl: null, tonePanel: null };
 
 function optimizeViewer(v) {
   if (!v) return;
@@ -312,7 +312,7 @@ export async function mount(wrap, parcels, opts) {
   await loadSDK();
   if (!S.overlay) buildOverlay(wrap);
   S.overlay.style.display = 'block';
-  if (S.toneCtl) S.toneCtl.style.display = 'flex';
+  if (S.toneCtl) S.toneCtl.style.display = 'none'; if (S.tonePanel) S.tonePanel.style.display = 'block';
   if (S.viewer) drawAll(true);
   return S.overlay;
 }
@@ -324,7 +324,7 @@ export function update(parcels, opts) {
   if (S.hideSel) { clearTimeout(S._hidT); S._hidT = setTimeout(hideSelectedBuilding, 1400); }
 }
 
-export function unmount() { if (S.overlay) S.overlay.style.display = 'none'; if (S.toneCtl) S.toneCtl.style.display = 'none'; S.massFoot = null; try { if (S.massCanvas) { const c = S.massCanvas.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, S.massCanvas.width, S.massCanvas.height); } } catch (e) {} }
+export function unmount() { if (S.overlay) S.overlay.style.display = 'none'; if (S.toneCtl) S.toneCtl.style.display = 'none'; if (S.tonePanel) S.tonePanel.style.display = 'none'; S.massFoot = null; try { if (S.massCanvas) { const c = S.massCanvas.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, S.massCanvas.width, S.massCanvas.height); } } catch (e) {} }
 
 export function setExisting(hide) {
   S.hideSel = hide !== false;
@@ -474,6 +474,15 @@ function buildOverlay(wrap) {
   S.cover = cov;
   window.__tjSetTone = function (v) { S.tone = Math.max(0, Math.min(1, Number(v))); applyTone(); };
   try { if (typeof window.__tj3dTone === 'number') S.tone = window.__tj3dTone; } catch (e) {}
+  var tp = document.createElement('div');
+  tp.style.cssText = 'position:absolute;left:8px;bottom:8px;z-index:26;display:none;min-width:190px;background:var(--card,#fff);border:1px solid var(--line,#ddd);border-radius:10px;padding:8px 10px;box-shadow:0 6px 18px rgba(0,0,0,.18);font:600 12px "Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;color:var(--text,#222)';
+  tp.innerHTML = '<label style="display:flex;justify-content:space-between;margin-bottom:6px">톤 <b class="tj-tone-v">100%</b></label><input type="range" min="0" max="100" step="5" value="100" style="width:100%;accent-color:var(--primary,#2563eb)">';
+  var tr = tp.querySelector('input'), tv = tp.querySelector('.tj-tone-v');
+  var t0 = Math.round((S.tone == null ? 1 : S.tone) * 100);
+  tr.value = String(t0); tv.textContent = t0 + '%';
+  tr.addEventListener('input', function () { var L = Number(tr.value) / 100; S.tone = L; tv.textContent = tr.value + '%'; applyTone(); });
+  (wrap || document.body).appendChild(tp);
+  S.tonePanel = tp;
   applyTone();
   (wrap || document.body).appendChild(ov);
   S.overlay = ov;
