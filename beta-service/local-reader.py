@@ -148,9 +148,10 @@ def _table_status(cur, spec):
         item.update(rowCount=None, countMode=None, latestAt=None, ageDays=None,
                     status='missing', message='테이블을 찾을 수 없습니다.')
         return item
-    estimate = _safe_scalar(cur, 'SELECT reltuples::bigint AS n FROM pg_class WHERE oid=%s', (oid,))
+    estimate = _safe_scalar(cur, 'SELECT reltuples::bigint AS n FROM pg_class WHERE oid=to_regclass(%s)', (table,))
     count, mode = None, None
-    if estimate is not None and estimate >= 50000:
+    # 큰 표의 count(*)는 관리자 화면을 오래 기다리게 하므로 통계 추정치를 우선 쓴다.
+    if estimate is not None and estimate > 0:
         count, mode = int(estimate), 'estimate'
     else:
         count = _safe_scalar(cur, f'SELECT count(*) AS n FROM {table}')
@@ -270,7 +271,7 @@ def read_public_data_status(connection):
                 item.update(rowCount=None, countMode=None, latestAt=None, ageDays=None,
                             status='missing', message='테이블을 찾을 수 없습니다.')
             else:
-                estimate = _safe_scalar(cur, 'SELECT reltuples::bigint AS n FROM pg_class WHERE oid=%s', (oid,))
+                estimate = _safe_scalar(cur, 'SELECT reltuples::bigint AS n FROM pg_class WHERE oid=to_regclass(%s)', (table,))
                 count = _safe_scalar(cur, f'SELECT count(*) AS n FROM {table}')
                 item['rowCount'] = count if count is not None else (int(estimate) if estimate else None)
                 item['countMode'] = 'exact' if count is not None else ('estimate' if estimate else None)
