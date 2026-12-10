@@ -18,7 +18,7 @@ function loadSDK() {
   return sdkPromise;
 }
 
-const S = { inited: false, overlay: null, map: null, viewer: null, parcels: [], opts: {}, drawn: [], hideSel: false, hiddenFeatures: [], _hidT: null, massFoot: null, massH: null, massCanvas: null, massWrap: null, jump: true };
+const S = { inited: false, overlay: null, map: null, viewer: null, parcels: [], opts: {}, drawn: [], hideSel: false, hiddenFeatures: [], _hidT: null, massFoot: null, massH: null, massCanvas: null, massWrap: null, jump: true, cover: null };
 
 function optimizeViewer(v) {
   if (!v) return;
@@ -460,6 +460,11 @@ function buildOverlay(wrap) {
   inner.id = 'tj3d-inline';
   inner.style.cssText = 'position:absolute;inset:0';
   ov.appendChild(inner);
+  const cov = document.createElement('div');
+  cov.style.cssText = 'position:absolute;inset:0;z-index:10;background:#eef2f8;display:flex;align-items:center;justify-content:center;color:#64748b;font:600 13px "Pretendard","Noto Sans KR","Malgun Gothic",sans-serif';
+  cov.textContent = '3D 불러오는 중...';
+  ov.appendChild(cov);
+  S.cover = cov;
   (wrap || document.body).appendChild(ov);
   S.overlay = ov;
   let iLon = 126.978, iLat = 37.5665, iAlt = 700;
@@ -488,6 +493,7 @@ function buildOverlay(wrap) {
     drawAll(true);
     if (S.hideSel) { clearTimeout(S._hidT); S._hidT = setTimeout(hideSelectedBuilding, 1500); }
     setTimeout(function () { try { drawAll(false); } catch (e) {} }, 700);
+    setTimeout(function () { try { if (S.cover) S.cover.style.display = 'none'; } catch (e) {} }, 700);
     [1500, 3000, 5000].forEach(function (t) { setTimeout(function () { try { drawAll(false); } catch (e) {} }, t); });
   };
   try {
