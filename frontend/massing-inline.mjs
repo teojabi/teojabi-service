@@ -475,22 +475,16 @@ function buildOverlay(wrap) {
   window.__tjSetTone = function (v) { S.tone = Math.max(0, Math.min(1, Number(v))); applyTone(); };
   try { if (typeof window.__tj3dTone === 'number') S.tone = window.__tj3dTone; } catch (e) {}
   var tp = document.createElement('div');
-  tp.style.cssText = 'position:absolute;left:8px;bottom:8px;z-index:26;display:none;gap:3px;background:var(--card,#fff);border:1px solid var(--line,#ddd);border-radius:8px;padding:3px;box-shadow:0 2px 8px rgba(0,0,0,.15)';
-  var levels = [0, 0.5, 1], btns = [];
-  function paint(active) { for (var k = 0; k < btns.length; k++) { btns[k].style.background = (k === active ? 'var(--primary,#2563eb)' : 'var(--card,#fff)'); btns[k].style.color = (k === active ? '#fff' : 'var(--text,#222)'); } }
-  for (var li = 0; li < 3; li++) {
-    (function (idx) {
-      var b = document.createElement('button'); b.type = 'button'; b.textContent = String(idx + 1);
-      b.title = ['원색', '중간', '진하게'][idx];
-      b.style.cssText = 'width:18px;height:18px;padding:0;border:1px solid var(--line,#ddd);border-radius:5px;font:600 10px "Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;line-height:1;cursor:pointer';
-      b.addEventListener('click', function () { S.tone = levels[idx]; applyTone(); paint(idx); });
-      btns.push(b); tp.appendChild(b);
-    })(li);
-  }
+  tp.style.cssText = 'position:absolute;left:8px;bottom:8px;z-index:26;display:none;align-items:center;gap:6px;background:var(--card,#fff);border:1px solid var(--line,#ddd);border-radius:8px;padding:4px 8px;box-shadow:0 2px 8px rgba(0,0,0,.15);font:600 11px "Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;color:var(--text,#222)';
+  var lab = document.createElement('span'); lab.textContent = '톤';
+  var tr = document.createElement('input'); tr.type = 'range'; tr.min = '1'; tr.max = '3'; tr.step = '1';
+  tr.style.cssText = 'width:70px;accent-color:var(--primary,#2563eb)';
+  var initIdx = (S.tone == null ? 1 : S.tone) >= 0.75 ? 3 : ((S.tone >= 0.25) ? 2 : 1);
+  tr.value = String(initIdx);
+  tr.addEventListener('input', function () { S.tone = (Number(tr.value) - 1) / 2; applyTone(); });
+  tp.appendChild(lab); tp.appendChild(tr);
   (wrap || document.body).appendChild(tp);
   S.tonePanel = tp;
-  var initIdx = (S.tone == null ? 1 : S.tone) >= 0.75 ? 2 : ((S.tone >= 0.25) ? 1 : 0);
-  paint(initIdx);
   applyTone();
   (wrap || document.body).appendChild(ov);
   S.overlay = ov;
