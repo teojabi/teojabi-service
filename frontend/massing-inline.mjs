@@ -472,17 +472,9 @@ function buildOverlay(wrap) {
   cov.textContent = '3D 불러오는 중...';
   ov.appendChild(cov);
   S.cover = cov;
-  var tc = document.createElement('div');
-  tc.style.cssText = 'position:absolute;right:8px;bottom:8px;z-index:26;display:none;align-items:center;gap:4px;background:var(--card,#fff);border:1px solid var(--line,#ddd);border-radius:8px;padding:4px 6px;box-shadow:0 2px 8px rgba(0,0,0,.15);font:600 12px "Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;color:var(--text,#222)';
-  function mkBtn(label) { var b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.style.cssText = 'width:26px;height:26px;border:1px solid var(--line,#ddd);background:var(--card,#fff);border-radius:6px;color:var(--text,#222);font-size:15px;line-height:1;cursor:pointer;padding:0'; return b; }
-  var minus = mkBtn('-'), lab = document.createElement('span'), plus = mkBtn('+');
-  lab.textContent = '톤'; lab.style.cssText = 'padding:0 3px;color:var(--muted,#666);font-size:11px';
-  function bump(d) { S.tone = Math.max(0, Math.min(1, (S.tone == null ? 1 : S.tone) + d)); applyTone(); }
-  minus.addEventListener('click', function () { bump(-0.1); });
-  plus.addEventListener('click', function () { bump(0.1); });
-  tc.appendChild(minus); tc.appendChild(lab); tc.appendChild(plus);
-  (wrap || document.body).appendChild(tc);
-  S.toneCtl = tc;
+  window.__tjSetTone = function (v) { S.tone = Math.max(0, Math.min(1, Number(v))); applyTone(); };
+  try { if (typeof window.__tj3dTone === 'number') S.tone = window.__tj3dTone; } catch (e) {}
+  applyTone();
   (wrap || document.body).appendChild(ov);
   S.overlay = ov;
   let iLon = 126.978, iLat = 37.5665, iAlt = 700;
