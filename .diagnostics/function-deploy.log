@@ -1,0 +1,51 @@
+=== deploy auction ===
+Warning: --project-ref is deprecated and will be removed in v4. Use --remote=<ref> instead
+Target: project tvrfrgozfoiucoeojrta
+Confirmed by --yes: Deploy 1 Function on project tvrfrgozfoiucoeojrta
+Bundling Function: auction
+v1.81.0: Pulling from supabase/edge-runtime
+35fb97167b3d: Pulling fs layer
+632ec6af6fb5: Pulling fs layer
+a19f97bd5122: Pulling fs layer
+b32a6a2ae6c8: Pulling fs layer
+3168c878309a: Pulling fs layer
+b1dd3d113aab: Pulling fs layer
+3168c878309a: Download complete
+44136fa355b3: Already exists
+e78ea9c80dfe: Download complete
+35fb97167b3d: Download complete
+b1dd3d113aab: Download complete
+632ec6af6fb5: Download complete
+b32a6a2ae6c8: Download complete
+a19f97bd5122: Download complete
+b1dd3d113aab: Pull complete
+3168c878309a: Pull complete
+b32a6a2ae6c8: Pull complete
+632ec6af6fb5: Pull complete
+a19f97bd5122: Pull complete
+35fb97167b3d: Pull complete
+Digest: sha256:983aae7961cf5bded37453013831f4764cd00c91c3cde2eb330b8287fa6f7cc3
+Status: Downloaded newer image for public.ecr.aws/supabase/edge-runtime:v1.81.0
+public.ecr.aws/supabase/edge-runtime:v1.81.0
+Deploying Function: auction (script size: 73 kB)
+Deployed Functions on project tvrfrgozfoiucoeojrta: auction
+You can inspect your deployment in the Dashboard: https://supabase.com/dashboard/project/tvrfrgozfoiucoeojrta/functions
+auction_exit=0
+=== deploy onbid ===
+Warning: --project-ref is deprecated and will be removed in v4. Use --remote=<ref> instead
+Target: project Teojabi service (tvrfrgozfoiucoeojrta) · production
+Confirmed by --yes: Deploy 1 Function on project Teojabi service (tvrfrgozfoiucoeojrta) · production
+Bundling Function: onbid
+Deploying Function: onbid (script size: 71 kB)
+Deployed Functions on project tvrfrgozfoiucoeojrta: onbid
+You can inspect your deployment in the Dashboard: https://supabase.com/dashboard/project/tvrfrgozfoiucoeojrta/functions
+onbid_exit=0
+=== deploy data ===
+Warning: --project-ref is deprecated and will be removed in v4. Use --remote=<ref> instead
+Target: project Teojabi service (tvrfrgozfoiucoeojrta) · production
+Confirmed by --yes: Deploy 1 Function on project Teojabi service (tvrfrgozfoiucoeojrta) · production
+Bundling Function: data
+Deploying Function: data (script size: 108 kB)
+Deployed Functions on project tvrfrgozfoiucoeojrta: data
+You can inspect your deployment in the Dashboard: https://supabase.com/dashboard/project/tvrfrgozfoiucoeojrta/functions
+data_exit=0
