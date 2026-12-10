@@ -209,7 +209,7 @@ def read_public_data_status(connection):
     with connection.cursor(cursor_factory=RealDictCursor) as cur:
         snapshots = {}
         try:
-            cur.execute("SELECT name,data,updated_at FROM public.snapshots WHERE name IN ('inventory-summary','disco-activity')")
+            cur.execute("SELECT name,data,updated_at FROM public.snapshots WHERE name IN ('inventory-summary','disco-activity','monthly-automation')")
             for row in cur.fetchall():
                 snapshots[row['name']] = {'data': row.get('data') or {}, 'updatedAt': _as_datetime(row.get('updated_at'))}
         except Exception:
@@ -281,8 +281,11 @@ def read_public_data_status(connection):
     counts = {'ok': 0, 'stale': 0, 'unknown': 0, 'missing': 0, 'empty': 0}
     for item in items:
         counts[item.get('status', 'unknown')] = counts.get(item.get('status', 'unknown'), 0) + 1
+    automation = snapshots.get('monthly-automation')
     return {'status': 'ready', 'generatedAt': now.isoformat(),
-            'summary': {'total': len(items), **counts}, 'items': items}
+            'summary': {'total': len(items), **counts}, 'items': items,
+            'automation': automation.get('data') if automation else None,
+            'automationUpdatedAt': (automation.get('updatedAt').isoformat() if automation and automation.get('updatedAt') else None)}
 
 
 def read(operation, value=None):

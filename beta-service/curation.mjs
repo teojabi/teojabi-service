@@ -316,9 +316,17 @@ initAdminAccess();
 const dataStatusLabels={ok:'정상',stale:'갱신 지연',unknown:'확인 불가',missing:'확인 불가',empty:'데이터 없음'};
 const cadenceLabels={daily:'일일',weekly:'주간',monthly:'매월',quarterly:'분기',yearly:'연 1회'};
 function statusDate(value){const d=new Date(value);return value&&Number.isFinite(d.getTime())?d.toLocaleDateString('ko-KR'):'—';}
+function renderAutomation(automation){
+  const box=$('#public-data-automation');if(!box)return;
+  if(!automation){box.innerHTML='<div class="public-data-automation-head"><span class="public-data-label">월간 자동화</span><span class="public-data-badge unknown">기록 없음</span></div><p>아직 월간 자동화 실행 기록이 없습니다.</p>';return;}
+  const ok=Number(automation.exitCode)===0,results=Array.isArray(automation.results)?automation.results:[];
+  box.innerHTML=`<div class="public-data-automation-head"><span class="public-data-label">월간 자동화</span><span class="public-data-badge ${ok?'ok':'stale'}">${ok?'성공':'실패'}</span></div>
+    <div class="public-data-automation-meta">마지막 실행 ${statusDate(automation.startedAt)} · ${results.length}단계${automation.host?` · ${esc(automation.host)}`:''}</div>
+    <ul>${results.map(r=>`<li${r.error?` title="${esc(r.error)}"`:''}><span>${esc(r.name)}</span><span class="${r.status==='ok'?'ok':'stale'}">${r.status==='ok'?'완료':'실패'} · ${Number(r.seconds||0).toFixed(0)}초</span></li>`).join('')}</ul>`;
+}
 function renderPublicDataStatus(data){
   const summary=$('#public-data-status-summary'),list=$('#public-data-status-list');
-  if(!data||data.status!=='ready'){if(summary)summary.textContent='갱신 상태를 불러오지 못했습니다.';if(list)list.innerHTML='';return;}
+  if(!data||data.status!=='ready'){if(summary)summary.textContent='갱신 상태를 불러오지 못했습니다.';if(list)list.innerHTML='';renderAutomation(null);return;}
   const s=data.summary||{},parts=[];
   if(s.ok)parts.push(`정상 ${s.ok}`);
   if(s.stale)parts.push(`지연 ${s.stale}`);
@@ -326,6 +334,7 @@ function renderPublicDataStatus(data){
   if(needsCheck)parts.push(`확인 필요 ${needsCheck}`);
   if(s.empty)parts.push(`데이터 없음 ${s.empty}`);
   if(summary)summary.textContent=`${parts.join(' · ')||'점검 결과 없음'} · 기준 ${statusDate(data.generatedAt)}`;
+  renderAutomation(data.automation);
   if(!list)return;
   list.innerHTML=(data.items||[]).map(item=>{
     const status=item.status||'unknown';
@@ -346,7 +355,7 @@ async function loadPublicDataStatus(){
   if(summary)summary.textContent='갱신 상태를 확인하고 있어요.';
   try{
     const response=await apiFetch('/api/public-data-status'),data=await response.json();
-    if(response.status===401||response.status===403){if(panel)panel.hidden=true;return;}
+    if(response.status===401||response.status===403){if(panel)panel.hidden=false;if(summary)summary.textContent='관리자 로그인 후 확인할 수 있습니다.';const list=$('#public-data-status-list');if(list)list.innerHTML='';renderAutomation(null);return;}
     if(!response.ok||data.status!=='ready')throw new Error(data.message||'갱신 상태를 불러오지 못했습니다.');
     if(panel)panel.hidden=false;
     renderPublicDataStatus(data);
@@ -354,6 +363,7 @@ async function loadPublicDataStatus(){
     if(panel)panel.hidden=false;
     if(summary)summary.textContent=error.message||'갱신 상태를 불러오지 못했습니다.';
     const list=$('#public-data-status-list');if(list)list.innerHTML='';
+    renderAutomation(null);
   }finally{if(button)button.disabled=false;}
 }
 $('#public-data-status-refresh')?.addEventListener('click',loadPublicDataStatus);

@@ -1,8 +1,8 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="format-detection" content="telephone=no">
 <title>매물 관리 | 터잡이</title><script src="/theme.js"></script>
-<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/curation.css">
+<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="./curation.css?v=20261211-automation-1">
 <link rel="icon" href="/assets/favicon.ico">
 <meta name="description" content="등록 매물과 터잡이픽을 관리하는 관리자 페이지입니다.">
 <link rel="canonical" href="https://teojabi.com/curation.html">
@@ -22,11 +22,12 @@
 <section class="review-intro"><div><span class="eyebrow">ADMIN WORKSPACE</span><h1>네이버 원자료에서 터잡이 매물을 등록해요.</h1><p>조건으로 후보를 찾고, 매물 설명 한 줄과 터잡이 번호만 정해서 등록합니다. 등록한 매물은 목록에서 다시 수정할 수 있어요.</p></div><div class="review-badge">내부 관리용<br><strong>등록 전 미리보기</strong></div></section>
 <div id="review-message" role="status" aria-live="polite">매물 자료를 불러오고 있어요.</div>
 <section id="review-stats" class="review-stats" aria-label="등록 현황"></section>
-<section id="public-data-status" class="public-data-status" aria-labelledby="public-data-status-title" hidden>
+<section id="public-data-status" class="public-data-status" aria-labelledby="public-data-status-title">
   <div class="public-data-status-head">
     <div><span class="eyebrow">PUBLIC DATA HEALTH</span><h2 id="public-data-status-title">공공데이터 월별 갱신 상태</h2><p id="public-data-status-summary" role="status">갱신 상태를 확인하고 있어요.</p></div>
     <button type="button" id="public-data-status-refresh">다시 확인</button>
   </div>
+  <div id="public-data-automation" class="public-data-automation" role="status">월간 자동화 실행 기록을 확인하고 있어요.</div>
   <div id="public-data-status-list" class="public-data-status-list"></div>
   <p class="public-data-status-note">월별 데이터는 45일, 일일 수집은 3일을 기준으로 갱신 지연 여부를 표시합니다. 토지대장·토지이용계획은 브이월드 로그인 세션으로 자동 다운로드하며, `monthly.vworld_download login`을 한 번 실행해 주세요.</p>
 </section>
@@ -81,6 +82,7 @@
   <div class="registered-bulk" hidden><button id="pick-only-toggle" aria-pressed="false">터잡이픽만 보기</button><button id="pick-hide-toggle" aria-pressed="false">터잡이픽 숨기기</button><button id="registered-show-all" aria-pressed="false">등록 매물 모두보기</button><button id="registered-select-all">전체 선택</button><button id="bulk-delete" class="danger" disabled>선택 일괄 삭제</button></div>
 </section>
 <div class="review-workspace"><section id="review-list" class="review-list" aria-label="매물 목록"></section><aside id="review-detail" class="review-detail" aria-label="선택한 매물 상세"><div class="review-empty"><h2>매물을 눌러보세요.</h2><p>네이버 원자료에서 고르거나, 등록한 매물의 설명을 수정할 수 있어요.</p></div></aside></div>
-</main><script type="module" src="/curation.mjs"></script></body></html>
+</main><script type="module" src="./curation.mjs?v=20261211-automation-1"></script></body></html>
+
 
 
