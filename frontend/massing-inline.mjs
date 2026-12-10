@@ -312,7 +312,7 @@ export async function mount(wrap, parcels, opts) {
   await loadSDK();
   if (!S.overlay) buildOverlay(wrap);
   S.overlay.style.display = 'block';
-  if (S.toneCtl) S.toneCtl.style.display = 'none'; if (S.tonePanel) S.tonePanel.style.display = 'block';
+  if (S.toneCtl) S.toneCtl.style.display = 'none'; if (S.tonePanel) S.tonePanel.style.display = 'flex';
   if (S.viewer) drawAll(true);
   return S.overlay;
 }
@@ -475,14 +475,22 @@ function buildOverlay(wrap) {
   window.__tjSetTone = function (v) { S.tone = Math.max(0, Math.min(1, Number(v))); applyTone(); };
   try { if (typeof window.__tj3dTone === 'number') S.tone = window.__tj3dTone; } catch (e) {}
   var tp = document.createElement('div');
-  tp.style.cssText = 'position:absolute;left:8px;bottom:8px;z-index:26;display:none;min-width:190px;background:var(--card,#fff);border:1px solid var(--line,#ddd);border-radius:10px;padding:8px 10px;box-shadow:0 6px 18px rgba(0,0,0,.18);font:600 12px "Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;color:var(--text,#222)';
-  tp.innerHTML = '<label style="display:flex;justify-content:space-between;margin-bottom:6px">톤 <b class="tj-tone-v">100%</b></label><input type="range" min="0" max="100" step="5" value="100" style="width:100%;accent-color:var(--primary,#2563eb)">';
-  var tr = tp.querySelector('input'), tv = tp.querySelector('.tj-tone-v');
-  var t0 = Math.round((S.tone == null ? 1 : S.tone) * 100);
-  tr.value = String(t0); tv.textContent = t0 + '%';
-  tr.addEventListener('input', function () { var L = Number(tr.value) / 100; S.tone = L; tv.textContent = tr.value + '%'; applyTone(); });
+  tp.style.cssText = 'position:absolute;left:8px;bottom:8px;z-index:26;display:none;gap:3px;background:var(--card,#fff);border:1px solid var(--line,#ddd);border-radius:8px;padding:3px;box-shadow:0 2px 8px rgba(0,0,0,.15)';
+  var levels = [0, 0.5, 1], btns = [];
+  function paint(active) { for (var k = 0; k < btns.length; k++) { btns[k].style.background = (k === active ? 'var(--primary,#2563eb)' : 'var(--card,#fff)'); btns[k].style.color = (k === active ? '#fff' : 'var(--text,#222)'); } }
+  for (var li = 0; li < 3; li++) {
+    (function (idx) {
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = String(idx + 1);
+      b.title = ['원색', '중간', '진하게'][idx];
+      b.style.cssText = 'width:18px;height:18px;padding:0;border:1px solid var(--line,#ddd);border-radius:5px;font:600 10px "Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;line-height:1;cursor:pointer';
+      b.addEventListener('click', function () { S.tone = levels[idx]; applyTone(); paint(idx); });
+      btns.push(b); tp.appendChild(b);
+    })(li);
+  }
   (wrap || document.body).appendChild(tp);
   S.tonePanel = tp;
+  var initIdx = (S.tone == null ? 1 : S.tone) >= 0.75 ? 2 : ((S.tone >= 0.25) ? 1 : 0);
+  paint(initIdx);
   applyTone();
   (wrap || document.body).appendChild(ov);
   S.overlay = ov;
