@@ -529,6 +529,19 @@ createServer(async (request, response) => {
     } catch {send(response,request,{status:'error',message:'로컬 후보 테이블을 불러오지 못했습니다.'},503);}
     return;
   }
+  if (request.url?.split('?')[0]==='/api/public-data-status') {
+    const access=await authorizeCuration(request,service);
+    if(access!==200){send(response,request,{status:'forbidden',message:access===401?'관리자로 로그인해 주세요.':'관리자 권한을 확인할 수 없습니다.'},access);return;}
+    if(!['GET','HEAD'].includes(request.method)){send(response,request,{status:'invalid'},405);return;}
+    try {
+      const result=await localRead('public-data-status');
+      if(result?.status!=='ready'){send(response,request,result,503);return;}
+      send(response,request,result);
+    } catch {
+      send(response,request,{status:'error',message:'공공데이터 갱신 상태를 불러오지 못했습니다.'},503);
+    }
+    return;
+  }
   if (request.url?.split('?')[0]==='/api/assistant') {
     if(!await ensurePremiumAccess(request,response,'/api/assistant'))return;
     if(request.method!=='POST'){send(response,request,{status:'invalid'},405);return;}
@@ -941,9 +954,8 @@ createServer(async (request, response) => {
         const discoActivity=await readOptionalJson('.local/disco-daily/activity.json');
         const tradeUpdatedAt=discoActivity?.runs?.[0]?.completedAt||inventory?.transactionsUpdatedAt||null;
         result={mode:'inventory',listingTotal:total,observedAt:inventory?.observedAt,items:[
-          {label:'매물',value:total,unit:'개',updatedAt:data.observedAt||null,note:'현재 검색 가능한 매물 · 선별 구성 갱신일'},
-          {label:'실거래',value:inventory?.transactions??null,unit:'건',updatedAt:tradeUpdatedAt,note:'보유한 실거래 자료'},
-          {label:'건축물대장',value:inventory?.buildings??null,unit:'건',updatedAt:inventory?.buildingsUpdatedAt||null,note:'표제부·총괄표제부 보유 기록 합계'}
+          {label:'건축물대장',value:inventory?.buildings??null,unit:'건',updatedAt:inventory?.buildingsUpdatedAt||null,note:'표제부·총괄표제부 보유 기록 합계 · 월별 갱신'},
+          {label:'실거래',value:inventory?.transactions??null,unit:'건',updatedAt:tradeUpdatedAt,note:'보유한 실거래 자료'}
         ]};
       } else {
         const query = new URL(request.url, 'http://localhost').searchParams;

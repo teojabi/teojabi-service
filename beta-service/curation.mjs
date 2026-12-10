@@ -313,6 +313,52 @@ loadAutoCriteria();
 load();
 initAdminAccess();
 
+const dataStatusLabels={ok:'정상',stale:'갱신 지연',unknown:'확인 불가',missing:'확인 불가',empty:'데이터 없음'};
+const cadenceLabels={daily:'일일',weekly:'주간',monthly:'매월',quarterly:'분기',yearly:'연 1회'};
+function statusDate(value){const d=new Date(value);return value&&Number.isFinite(d.getTime())?d.toLocaleDateString('ko-KR'):'—';}
+function renderPublicDataStatus(data){
+  const summary=$('#public-data-status-summary'),list=$('#public-data-status-list');
+  if(!data||data.status!=='ready'){if(summary)summary.textContent='갱신 상태를 불러오지 못했습니다.';if(list)list.innerHTML='';return;}
+  const s=data.summary||{},parts=[];
+  if(s.ok)parts.push(`정상 ${s.ok}`);
+  if(s.stale)parts.push(`지연 ${s.stale}`);
+  const needsCheck=(s.unknown||0)+(s.missing||0);
+  if(needsCheck)parts.push(`확인 필요 ${needsCheck}`);
+  if(s.empty)parts.push(`데이터 없음 ${s.empty}`);
+  if(summary)summary.textContent=`${parts.join(' · ')||'점검 결과 없음'} · 기준 ${statusDate(data.generatedAt)}`;
+  if(!list)return;
+  list.innerHTML=(data.items||[]).map(item=>{
+    const status=item.status||'unknown';
+    const count=Number.isFinite(item.rowCount)?`${item.countMode==='estimate'?'약 ':''}${Number(item.rowCount).toLocaleString('ko-KR')}건`:'건수 미확인';
+    const age=Number.isFinite(item.ageDays)?`${item.ageDays}일 전`:'';
+    return `<article class="public-data-card ${esc(status)}">
+      <div class="public-data-card-top"><span class="public-data-label">${esc(item.label)}</span><span class="public-data-badge ${esc(status)}">${esc(dataStatusLabels[status]||status)}</span></div>
+      <div class="public-data-meta"><strong>${count}</strong><span>${esc(cadenceLabels[item.cadence]||item.cadence||'')} 갱신</span></div>
+      <dl><div><dt>마지막 갱신</dt><dd>${statusDate(item.latestAt)}${age?` <small>(${esc(age)})</small>`:''}</dd></div>${item.snapshotAt?`<div><dt>스냅샷 반영</dt><dd>${statusDate(item.snapshotAt)}</dd></div>`:''}</dl>
+      <p>${esc(item.message||item.note||'')}</p>
+      ${item.note&&item.message?`<small>${esc(item.note)}</small>`:''}
+    </article>`;
+  }).join('');
+}
+async function loadPublicDataStatus(){
+  const button=$('#public-data-status-refresh'),summary=$('#public-data-status-summary'),panel=$('#public-data-status');
+  if(button)button.disabled=true;
+  if(summary)summary.textContent='갱신 상태를 확인하고 있어요.';
+  try{
+    const response=await apiFetch('/api/public-data-status'),data=await response.json();
+    if(response.status===401||response.status===403){if(panel)panel.hidden=true;return;}
+    if(!response.ok||data.status!=='ready')throw new Error(data.message||'갱신 상태를 불러오지 못했습니다.');
+    if(panel)panel.hidden=false;
+    renderPublicDataStatus(data);
+  }catch(error){
+    if(panel)panel.hidden=false;
+    if(summary)summary.textContent=error.message||'갱신 상태를 불러오지 못했습니다.';
+    const list=$('#public-data-status-list');if(list)list.innerHTML='';
+  }finally{if(button)button.disabled=false;}
+}
+$('#public-data-status-refresh')?.addEventListener('click',loadPublicDataStatus);
+loadPublicDataStatus();
+
 const removedPanel=document.createElement('section');
 removedPanel.className='review-section';
 removedPanel.innerHTML='<h2>네이버에서 사라진 매물 확인</h2><p>정상 전체 동기화 기준으로 같은 주소의 광고가 모두 사라진 등록 매물·터잡이픽을 확인합니다. 판매 완료를 뜻하지는 않습니다.</p><button type="button" data-removed-check>삭제 후보 확인</button><p data-removed-status role="status"></p><div data-removed-list></div>';

@@ -4,7 +4,7 @@ import json
 import os
 import re
 import sys
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
@@ -56,13 +56,241 @@ def connect():
                            options='-c default_transaction_read_only=on -c statement_timeout=20000')
 
 
+CADENCE_DAYS = {'daily': 3, 'weekly': 10, 'monthly': 45, 'quarterly': 120, 'yearly': 400}
+# 공공데이터 월별 갱신 상태 점검 대상. 테이블/컬럼이 없으면 unknown으로 남긴다.
+STATUS_TABLES = [
+    {'id': 'building_info', 'label': '건축물대장 표제부', 'cadence': 'monthly',
+     'table': 'public.building_info', 'ts': ['updated_at', 'created_at'],
+     'note': '서울시 건축물대장 표제부 · 매월 갱신'},
+    {'id': 'seoul_building_register', 'label': '건축물대장 원장', 'cadence': 'monthly',
+     'table': 'public.seoul_building_register', 'ts': ['updated_at', 'created_at', 'base_date'],
+     'note': '표제부·총괄표제부 원장 원자료 · 매월 갱신'},
+    {'id': 'floor_status', 'label': '건축물대장 층별개요', 'cadence': 'monthly',
+     'table': 'public.floor_status', 'ts': ['updated_at', 'created_at'],
+     'note': '서울시 건축물대장 층별개요 · 매월 갱신'},
+    {'id': 'land_use_info', 'label': '토지이용계획', 'cadence': 'monthly',
+     'table': 'public.land_use_info', 'ts': ['updated_at', 'created_at'],
+     'note': '용도지역·지구·구역 · 매월 갱신'},
+    {'id': 'land_use_district_seoul', 'label': '연속지적도(토지대장)', 'cadence': 'monthly',
+     'table': 'public.land_use_district_seoul', 'ts': ['base_date', 'stdr_de', 'updated_at', 'created_at'],
+     'note': 'LSMD 연속지적도 · 매월 갱신'},
+    {'id': 'store_info', 'label': '상가정보', 'cadence': 'quarterly',
+     'table': 'public.store_info', 'ts': ['updated_at', 'created_at'],
+     'note': '상가업소정보 · 분기 갱신'},
+    {'id': 'official_land_price', 'label': '개별공시지가', 'cadence': 'yearly',
+     'table': 'public.official_land_price', 'year': 'ref_year',
+     'note': '매년 1월 1일 기준 · 연 1회 갱신'},
+]
+
+
+def _as_datetime(value):
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+    if isinstance(value, date):
+        return datetime(value.year, value.month, value.day, tzinfo=timezone.utc)
+    text = str(value).strip()
+    if not text:
+        return None
+    try:
+        parsed = datetime.fromisoformat(text.replace('Z', '+00:00'))
+        return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+    except ValueError:
+        pass
+    digits = re.sub(r'\D', '', text)
+    try:
+        if len(digits) >= 8:
+            return datetime(int(digits[:4]), int(digits[4:6]), int(digits[6:8]), tzinfo=timezone.utc)
+        if len(digits) >= 6:
+            return datetime(int(digits[:4]), int(digits[4:6]), 1, tzinfo=timezone.utc)
+    except ValueError:
+        pass
+    return None
+
+
+def _table_oid(cur, table):
+    cur.execute('SELECT to_regclass(%s) AS oid', (table,))
+    row = cur.fetchone()
+    return row.get('oid') if row else None
+
+
+def _table_columns(cur, table):
+    schema, _, name = table.partition('.')
+    cur.execute('''SELECT column_name FROM information_schema.columns
+                   WHERE table_schema=%s AND table_name=%s''',
+                (schema or 'public', name))
+    return {row['column_name'] for row in cur.fetchall()}
+
+
+def _safe_scalar(cur, sql, params=()):
+    cur.execute('SAVEPOINT pd_status')
+    try:
+        cur.execute(sql, params)
+        row = cur.fetchone()
+        value = next(iter(row.values()), None) if row else None
+        cur.execute('RELEASE SAVEPOINT pd_status')
+        return value
+    except Exception:
+        cur.execute('ROLLBACK TO SAVEPOINT pd_status')
+        return None
+
+
+def _table_status(cur, spec):
+    table = spec['table']
+    item = {'id': spec['id'], 'label': spec['label'], 'cadence': spec['cadence'],
+            'table': table, 'note': spec.get('note', '')}
+    oid = _table_oid(cur, table)
+    if oid is None:
+        item.update(rowCount=None, countMode=None, latestAt=None, ageDays=None,
+                    status='missing', message='테이블을 찾을 수 없습니다.')
+        return item
+    estimate = _safe_scalar(cur, 'SELECT reltuples::bigint AS n FROM pg_class WHERE oid=%s', (oid,))
+    count, mode = None, None
+    if estimate is not None and estimate >= 50000:
+        count, mode = int(estimate), 'estimate'
+    else:
+        count = _safe_scalar(cur, f'SELECT count(*) AS n FROM {table}')
+        mode = 'exact' if count is not None else None
+        if count is None and estimate is not None:
+            count, mode = int(estimate), 'estimate'
+    latest = None
+    if spec.get('year'):
+        columns = _table_columns(cur, table)
+        if spec['year'] in columns:
+            year = _safe_scalar(cur, f'SELECT max("{spec["year"]}") AS y FROM {table}')
+            if year:
+                try:
+                    latest = datetime(int(year), 1, 1, tzinfo=timezone.utc)
+                except (TypeError, ValueError):
+                    latest = None
+    else:
+        columns = _table_columns(cur, table)
+        for column in spec.get('ts', []):
+            if column not in columns:
+                continue
+            value = _safe_scalar(cur, f'SELECT max("{column}") AS at FROM {table}')
+            parsed = _as_datetime(value)
+            if parsed and (latest is None or parsed > latest):
+                latest = parsed
+            if latest:
+                break
+    _apply_status(item, latest, count)
+    item.update(rowCount=count, countMode=mode)
+    return item
+
+
+def _apply_status(item, latest, count):
+    now = datetime.now(timezone.utc)
+    if count == 0:
+        item.update(status='empty', message='데이터가 없습니다.')
+        return
+    if latest is None:
+        item.update(status='unknown', message='갱신 기준일을 확인할 수 없습니다.')
+        return
+    age = (now - latest.astimezone(timezone.utc)).total_seconds() / 86400
+    limit = CADENCE_DAYS.get(item['cadence'])
+    item.update(ageDays=round(age, 1), latestAt=latest.astimezone(timezone.utc).isoformat())
+    if limit is None:
+        item.update(status='unknown', message='갱신 주기를 확인할 수 없습니다.')
+    elif age <= limit:
+        item.update(status='ok', message='정상 갱신 범위 안에 있습니다.')
+    else:
+        item.update(status='stale', message=f'{int(age)}일째 갱신이 확인되지 않습니다.')
+
+
+def read_public_data_status(connection):
+    """공공데이터별 보유 건수와 마지막 갱신일을 점검한다."""
+    now = datetime.now(timezone.utc)
+    items = []
+    with connection.cursor(cursor_factory=RealDictCursor) as cur:
+        snapshots = {}
+        try:
+            cur.execute("SELECT name,data,updated_at FROM public.snapshots WHERE name IN ('inventory-summary','disco-activity')")
+            for row in cur.fetchall():
+                snapshots[row['name']] = {'data': row.get('data') or {}, 'updatedAt': _as_datetime(row.get('updated_at'))}
+        except Exception:
+            connection.rollback()
+
+        inventory = snapshots.get('inventory-summary', {}).get('data') or {}
+        disco = snapshots.get('disco-activity', {}).get('data') or {}
+        runs = disco.get('runs') if isinstance(disco.get('runs'), list) else []
+        disco_at = _as_datetime(runs[0].get('completedAt')) if runs and isinstance(runs[0], dict) else None
+
+        for spec in STATUS_TABLES:
+            try:
+                item = _table_status(cur, spec)
+            except Exception:
+                connection.rollback()
+                item = {'id': spec['id'], 'label': spec['label'], 'cadence': spec['cadence'],
+                        'table': spec['table'], 'note': spec.get('note', ''),
+                        'rowCount': None, 'countMode': None, 'latestAt': None,
+                        'ageDays': None, 'status': 'unknown',
+                        'message': '점검 중 오류가 발생했습니다.'}
+            items.append(item)
+
+        # 건축물대장은 스냅샷 기준일이 있으면 함께 비교해 실제 반영일을 보여준다.
+        building = next((item for item in items if item['id'] == 'building_info'), None)
+        register_item = next((item for item in items if item['id'] == 'seoul_building_register'), None)
+        snapshot_at = _as_datetime(inventory.get('buildingsUpdatedAt'))
+        if register_item is not None:
+            register_latest = max([value for value in (_as_datetime(register_item.get('latestAt')), snapshot_at) if value], default=None)
+            _apply_status(register_item, register_latest, register_item.get('rowCount'))
+            if snapshot_at:
+                register_item['snapshotAt'] = snapshot_at.astimezone(timezone.utc).isoformat()
+        if building is not None:
+            snapshot_count = inventory.get('buildings')
+            if isinstance(snapshot_count, (int, float)) and snapshot_count > 0:
+                building['rowCount'] = int(snapshot_count)
+                building['countMode'] = 'snapshot'
+            latest_value = _as_datetime(building.get('latestAt'))
+            register_at = _as_datetime(register_item.get('latestAt')) if register_item else None
+            latest = max([value for value in (latest_value, snapshot_at, register_at) if value], default=None)
+            _apply_status(building, latest, building.get('rowCount'))
+            if snapshot_at:
+                building['snapshotAt'] = snapshot_at.astimezone(timezone.utc).isoformat()
+
+        # 실거래(디스코 일일 수집)와 경매·공매 수집 현황.
+        transaction_count = inventory.get('transactions')
+        transaction = {'id': 'transactions', 'label': '실거래', 'cadence': 'daily',
+                       'table': 'snapshots:inventory-summary', 'note': '디스코 실거래 일일 수집',
+                       'rowCount': int(transaction_count) if isinstance(transaction_count, (int, float)) else None,
+                       'countMode': 'snapshot' if isinstance(transaction_count, (int, float)) else None}
+        _apply_status(transaction, disco_at, transaction.get('rowCount'))
+        items.append(transaction)
+
+        for table, label in (('public.auction_item', '경매'), ('public.onbid_item', '공매')):
+            oid = _table_oid(cur, table)
+            item = {'id': table.split('.')[-1], 'label': label, 'cadence': 'daily',
+                    'table': table, 'note': '일일 수집'}
+            if oid is None:
+                item.update(rowCount=None, countMode=None, latestAt=None, ageDays=None,
+                            status='missing', message='테이블을 찾을 수 없습니다.')
+            else:
+                estimate = _safe_scalar(cur, 'SELECT reltuples::bigint AS n FROM pg_class WHERE oid=%s', (oid,))
+                count = _safe_scalar(cur, f'SELECT count(*) AS n FROM {table}')
+                item['rowCount'] = count if count is not None else (int(estimate) if estimate else None)
+                item['countMode'] = 'exact' if count is not None else ('estimate' if estimate else None)
+                latest = _as_datetime(_safe_scalar(cur, f'SELECT max(crawled_at) AS at FROM {table}'))
+                _apply_status(item, latest, item['rowCount'])
+            items.append(item)
+
+    counts = {'ok': 0, 'stale': 0, 'unknown': 0, 'missing': 0, 'empty': 0}
+    for item in items:
+        counts[item.get('status', 'unknown')] = counts.get(item.get('status', 'unknown'), 0) + 1
+    return {'status': 'ready', 'generatedAt': now.isoformat(),
+            'summary': {'total': len(items), **counts}, 'items': items}
+
+
 def read(operation, value=None):
-    if operation not in ('catalog', 'parcel', 'risk', 'context', 'registers', 'site-parcels', 'parcel-context', 'parcel-documents', 'land-record', 'nearby-transactions', 'selected-risk', 'selected-context', 'selected-registers', 'selected-land-record', 'naver-listing', 'disco-listing', 'commercial', 'commercial-areas', 'surrounding', 'redevelop-map', 'redevelop-nearby', 'redevelop-included', 'land-use', 'nearest-parcel', 'neighborhoods', 'station'):
+    if operation not in ('catalog', 'parcel', 'risk', 'context', 'registers', 'site-parcels', 'parcel-context', 'parcel-documents', 'land-record', 'nearby-transactions', 'selected-risk', 'selected-context', 'selected-registers', 'selected-land-record', 'naver-listing', 'disco-listing', 'commercial', 'commercial-areas', 'surrounding', 'redevelop-map', 'redevelop-nearby', 'redevelop-included', 'land-use', 'nearest-parcel', 'neighborhoods', 'station', 'public-data-status'):
         raise ValueError('Unsupported operation')
     if operation == 'parcel' and not re.fullmatch(r'\d{19}', value or ''):
         raise ValueError('Invalid parcel')
     connection = connect()
     try:
+        if operation == 'public-data-status':
+            return read_public_data_status(connection)
         if operation == 'station':
             token = re.sub(r'\s+', '', value or '')
             if not token or len(token) > 20:

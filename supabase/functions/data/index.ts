@@ -310,7 +310,7 @@ Deno.serve(async (request: Request) => {
         listingTotal: total,
         observedAt: inventory?.observedAt,
         items: [
-          { label: "매물", value: total, unit: "개", updatedAt: data.observedAt || null, note: "현재 검색 가능한 매물 · 선별 구성 갱신일" },
+          { label: "건축물대장", value: inventory?.buildings ?? null, unit: "건", updatedAt: inventory?.buildingsUpdatedAt || null, note: "서울 건축물대장 표제부·총괄표제부 보유 기록 · 월별 갱신" },
           { label: "실거래", value: inventory?.transactions ?? null, unit: "건", updatedAt: tradeUpdatedAt, note: "보유한 실거래 자료" },
           { label: "경매·공매", value: auctionCount + onbidCount, unit: "건", updatedAt: auctionUpdatedAt, note: "서울 경매·공매 보유 물건(건물 통·토지)" },
         ],
