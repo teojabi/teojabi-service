@@ -265,6 +265,48 @@ def delete_all_registered(conn):
         cur.execute(f'DELETE FROM {TABLE}')
         return {'status':'refreshed','deleted':cur.rowcount,'selected':0}
 
+def delete_all_picks(conn):
+    """현재 노출 중인 터잡이픽/등록 매물을 모두 숨기고 후보 표를 비운다."""
+    hidden = read_hidden_ids()
+    with conn.cursor(cursor_factory=RealDictCursor) as cur:
+        cur.execute('SELECT pg_advisory_xact_lock(174209151)')
+        # 현재 스냅샷에 있는 모든 행 ID
+        snapshot_path = HIDDEN_FILE.parent / 'selected-catalog.json'
+        try:
+            snapshot = json.loads(snapshot_path.read_text(encoding='utf-8-sig'))
+            for row in snapshot.get('rows') or []:
+                if isinstance(row, dict) and row.get('id'):
+                    hidden.add(str(row['id']))
+        except (FileNotFoundError, json.JSONDecodeError):
+            pass
+        # 후보 표의 모든 행
+        cur.execute('SELECT to_regclass(%s) AS name', (TABLE,))
+        deleted = 0
+        if cur.fetchone()['name']:
+            cur.execute(f'SELECT source_table,source_id FROM {TABLE}')
+            for row in cur.fetchall():
+                hidden.add(catalog_id(row['source_table'], row['source_id']))
+            cur.execute(f'DELETE FROM {TABLE}')
+            deleted = cur.rowcount
+        # property(프리미엄) 매물도 숨긴다.
+        if os.getenv('TEOJABI_DATA_SOURCE') in ('supabase', 'remote'):
+            cur.execute('SELECT to_regclass(%s) AS name', ('public.property',))
+            if cur.fetchone()['name']:
+                cur.execute('SELECT id FROM public.property')
+                for row in cur.fetchall():
+                    hidden.add('premium:' + str(row['id']))
+        else:
+            props_path = HIDDEN_FILE.parent / 'original-properties.json'
+            try:
+                for item in json.loads(props_path.read_text(encoding='utf-8-sig')):
+                    if isinstance(item, dict) and item.get('id') is not None:
+                        hidden.add('premium:' + str(item['id']))
+            except (FileNotFoundError, json.JSONDecodeError):
+                pass
+    write_hidden_ids(hidden)
+    return {'status': 'deleted', 'deleted': deleted, 'hidden': len(hidden)}
+
+
 def refresh_auto_selection(conn, criteria=None):
     """Rebuild only the automatic cohort and preserve manually registered rows."""
     types,budgets=normalize_criteria(criteria)
@@ -674,6 +716,8 @@ def update(conn,data):
         result=refresh_auto_selection(conn, data.get('criteria')); listing(conn); source_listing(conn); return result
     if isinstance(data,dict) and data.get('action')=='delete_all':
         result=delete_all_registered(conn); listing(conn); return result
+    if isinstance(data,dict) and data.get('action')=='delete_all_picks':
+        result=delete_all_picks(conn); listing(conn); return result
     base_keys={'id','version','review_status','cooperation_status','advertising_status','notes'}
     if not isinstance(data,dict) or not base_keys.issubset(data) or any(k not in base_keys|{'pick'} for k in data): raise ValueError('Invalid fields')
     if type(data['id']) is not int or type(data['version']) is not int or data['id']<1 or data['version']<1: raise ValueError('Invalid version')

@@ -299,6 +299,16 @@ $('#bulk-delete').onclick=async()=>{
     message(`${Number(data.deleted||0)}개를 삭제했습니다.`);
   }catch(error){message(error.message,true);}finally{loading=false;button.disabled=false;}
 };
+$('#bulk-delete-all').onclick=async()=>{
+  if(loading)return;
+  if(!confirm('현재 노출 중인 터잡이픽·등록 매물을 모두 삭제할까요? 되돌릴 수 없어요.'))return;
+  loading=true;const button=$('#bulk-delete-all');if(button)button.disabled=true;message('터잡이픽 전체 삭제 중...');
+  try{
+    const data=await postCuration({action:'delete_all_picks'});
+    selectedIds.clear();current=null;await load();
+    message(`전체 삭제 완료 (${Number(data.deleted||0)}건, 숨김 ${Number(data.hidden||0)}건)`);
+  }catch(error){message(error.message,true);}finally{loading=false;if(button)button.disabled=false;updateBulkTools();}
+};
 $('#registered-show-all').onclick=()=>{showAllRegistered=!showAllRegistered;draw();};
 $('#bulk-register').onclick=async()=>{
   const rows=[...selectedIds].map(id=>sources.find(r=>rowId(r)===id)).filter(Boolean).filter(r=>!r.registered).slice(0,120);if(!rows.length)return;

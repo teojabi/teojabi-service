@@ -508,7 +508,7 @@ createServer(async (request, response) => {
       }
       if(request.method==='POST'&&result.status==='deleted') {
         catalogPromise=zoningPromise=developmentPromise=normalizedCatalogPromise=null;catalogVersion=0;
-        if(['delete','bulk_delete'].includes(input?.action)&&process.env.TEOJABI_DATA_SOURCE==='supabase') {
+        if(['delete','bulk_delete','delete_all_picks'].includes(input?.action)&&process.env.TEOJABI_DATA_SOURCE==='supabase') {
           const python=process.env.TEOJABI_PYTHON;
           if(python)curationRefreshQueue=curationRefreshQueue.catch(()=>{}).then(async()=>{
             for(const script of ['automation/assign_service_numbers.py','automation/prepare_selected_preview.py'])await execute(python,['-X','utf8',join(root,script)],{windowsHide:true,timeout:180000,maxBuffer:32*1024*1024,encoding:'utf8'});
@@ -524,7 +524,7 @@ createServer(async (request, response) => {
         catalogPromise=zoningPromise=developmentPromise=normalizedCatalogPromise=null;catalogVersion=0;
       }
       // 삭제 직후 관리자 화면이 예전 스냅샷을 다시 읽어 '살아나는' 일이 없도록 스냅샷 재생성을 기다린다.
-      if(request.method==='POST'&&result.status==='deleted'&&['delete','bulk_delete'].includes(input?.action)){
+      if(request.method==='POST'&&result.status==='deleted'&&['delete','bulk_delete','delete_all_picks'].includes(input?.action)){
         try{await curationRefreshQueue;}catch{}
       }
       if(request.method==='POST'){registeredSnapshotCache=null;registeredSnapshotCachedAt=0;sourceSnapshotCache=null;sourceSnapshotCachedAt=0;}
@@ -995,3 +995,4 @@ createServer(async (request, response) => {
   // 첫 방문 전에 구·동 목록을 미리 만들어 둔다.
   neighborhoodIndex().catch(()=>{});
 });
+
