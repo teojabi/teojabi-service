@@ -18,7 +18,7 @@ function loadSDK() {
   return sdkPromise;
 }
 
-const S = { inited: false, overlay: null, map: null, viewer: null, parcels: [], opts: {}, drawn: [], hideSel: false, hiddenFeatures: [], _hidT: null, massFoot: null, massH: null, massCanvas: null, massWrap: null, jump: true, cover: null, tone: 1 };
+const S = { inited: false, overlay: null, map: null, viewer: null, parcels: [], opts: {}, drawn: [], hideSel: false, hiddenFeatures: [], _hidT: null, massFoot: null, massH: null, massCanvas: null, massWrap: null, jump: true, cover: null, tone: 1, toneCtl: null };
 
 function optimizeViewer(v) {
   if (!v) return;
@@ -312,6 +312,7 @@ export async function mount(wrap, parcels, opts) {
   await loadSDK();
   if (!S.overlay) buildOverlay(wrap);
   S.overlay.style.display = 'block';
+  if (S.toneCtl) S.toneCtl.style.display = 'flex';
   if (S.viewer) drawAll(true);
   return S.overlay;
 }
@@ -323,7 +324,7 @@ export function update(parcels, opts) {
   if (S.hideSel) { clearTimeout(S._hidT); S._hidT = setTimeout(hideSelectedBuilding, 1400); }
 }
 
-export function unmount() { if (S.overlay) S.overlay.style.display = 'none'; S.massFoot = null; try { if (S.massCanvas) { const c = S.massCanvas.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, S.massCanvas.width, S.massCanvas.height); } } catch (e) {} }
+export function unmount() { if (S.overlay) S.overlay.style.display = 'none'; if (S.toneCtl) S.toneCtl.style.display = 'none'; S.massFoot = null; try { if (S.massCanvas) { const c = S.massCanvas.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, S.massCanvas.width, S.massCanvas.height); } } catch (e) {} }
 
 export function setExisting(hide) {
   S.hideSel = hide !== false;
@@ -471,13 +472,17 @@ function buildOverlay(wrap) {
   cov.textContent = '3D 불러오는 중...';
   ov.appendChild(cov);
   S.cover = cov;
-  ov.addEventListener('wheel', function (e) {
-    if (!S.overlay || S.overlay.style.display === 'none') return;
-    e.preventDefault(); e.stopPropagation();
-    var step = 0.05 * (e.deltaY < 0 ? 1 : -1);
-    S.tone = Math.max(0, Math.min(1, (S.tone == null ? 1 : S.tone) + step));
-    applyTone();
-  }, { passive: false, capture: true });
+  var tc = document.createElement('div');
+  tc.style.cssText = 'position:absolute;right:8px;bottom:8px;z-index:26;display:none;align-items:center;gap:4px;background:var(--card,#fff);border:1px solid var(--line,#ddd);border-radius:8px;padding:4px 6px;box-shadow:0 2px 8px rgba(0,0,0,.15);font:600 12px "Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;color:var(--text,#222)';
+  function mkBtn(label) { var b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.style.cssText = 'width:26px;height:26px;border:1px solid var(--line,#ddd);background:var(--card,#fff);border-radius:6px;color:var(--text,#222);font-size:15px;line-height:1;cursor:pointer;padding:0'; return b; }
+  var minus = mkBtn('-'), lab = document.createElement('span'), plus = mkBtn('+');
+  lab.textContent = '톤'; lab.style.cssText = 'padding:0 3px;color:var(--muted,#666);font-size:11px';
+  function bump(d) { S.tone = Math.max(0, Math.min(1, (S.tone == null ? 1 : S.tone) + d)); applyTone(); }
+  minus.addEventListener('click', function () { bump(-0.1); });
+  plus.addEventListener('click', function () { bump(0.1); });
+  tc.appendChild(minus); tc.appendChild(lab); tc.appendChild(plus);
+  (wrap || document.body).appendChild(tc);
+  S.toneCtl = tc;
   (wrap || document.body).appendChild(ov);
   S.overlay = ov;
   let iLon = 126.978, iLat = 37.5665, iAlt = 700;
