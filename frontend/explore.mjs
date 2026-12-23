@@ -115,7 +115,7 @@ const auctionToListing=row=>{
   const position=Number.isFinite(row.lat)&&Number.isFinite(row.lng)?{lat:Number(row.lat),lng:Number(row.lng)}:null;
   const broad=/주거/.test(zone)?'주거지역':/상업/.test(zone)?'상업지역':/공업/.test(zone)?'공업지역':/녹지/.test(zone)?'녹지지역':null;
   const id=`auction:${row.docid}`,addr=splitAuctionAddress(row);
-  const isLand=row.obj_kind==='land'||AUCTION_LAND_RE.test(usage);
+  const isLand=!(Number(row.building_area_m2)>0)&&(row.obj_kind==='land'||AUCTION_LAND_RE.test(usage));
   // 상세 확정값(deal_type_final)이 없을 때: 목적물이 토지(obj_kind)면 목록의 용도기반 deal_type(whole 등)보다 토지를 우선한다.
   const dealType=row.deal_type_final||(isLand?'land':(row.deal_type||(/\d+\s*호/.test(String(row.full_address||'')+String(row.building_list||''))?'unit':'whole')));
   // 호실 매각은 목록의 area_max가 건물·층 전체 면적인 경우가 많아, 상세 호실면적(obj_area_m2)을 우선한다.
@@ -1032,7 +1032,9 @@ export function mountExplorer(root,{conditions,onEdit,onConditionsChange,onAnaly
     const bundleLots=row.saleKind==='bundle'&&grp&&grp.listings.length>1?grp.listings:[];
     const inBatch=bundleLots.length>0;
     // 일괄은 감정가·최저가가 사건 전체 기준이므로, 헤더 면적도 목적물 면적 합계로 보여준다.
-    const bundleAreaM2=inBatch?bundleLots.filter(r=>r.kind==='land'&&!r.isShare).reduce((sum,r)=>sum+(Number(r.areaM2)||0),0):null;
+    const bundleLandByPnu=new Map();
+    for(const r of bundleLots){if(r.isShare)continue;const pnu=r.pnu||r.id,la=Number(r.landAreaM2)||(r.kind==='land'?Number(r.areaM2):0);if(la>0)bundleLandByPnu.set(pnu,Math.max(bundleLandByPnu.get(pnu)||0,la));}
+    const bundleAreaM2=inBatch?[...bundleLandByPnu.values()].reduce((sum,v)=>sum+v,0):null;
     const totals=inBatch?bundlePriceTotals({listings:bundleLots}):{appraised:Number(a.appraisedWon)||0,min:Number(a.minPrice)||0};
     const stats=Array.isArray(d.around_stats)?d.around_stats[0]:null;
     const sourceUrl=esc(a.sourceUrl||'https://www.courtauction.go.kr/');
@@ -1075,7 +1077,7 @@ export function mountExplorer(root,{conditions,onEdit,onConditionsChange,onAnaly
       verifySection=`<section class="detail-section" id="property-verify"><h3>검증 <small>건물 · 보유 공공자료 대조</small></h3><p class="case-note">법원 공시가 아니라 터잡이 보유 공공자료와 대조한 결과예요. 기준일이 달라 다를 수 있어요.</p><dl class="auction-facts">${v&&v.auctionFloorArea!=null?`<dt>경매 연면적(층별 합)</dt><dd>${fa(v.auctionFloorArea)}</dd>`:''}${wb?`<dt>건축물대장 연면적</dt><dd>${fa(wb.floorArea)}</dd><dt>건축물대장 주용도</dt><dd>${esc(wb.mainUse||'—')}</dd><dt>지상·지하 층수</dt><dd>${wb.aboveFloors!=null?esc(wb.aboveFloors)+'층':'-'}${wb.belowFloors?` / 지하 ${esc(wb.belowFloors)}층`:''}</dd>${wb.approvalDate?`<dt>사용승인일</dt><dd>${esc(wb.approvalDate)}</dd>`:''}${wb.structure?`<dt>구조</dt><dd>${esc(wb.structure)}</dd>`:''}`:''}${wl?`<dt>대지면적(토지대장)</dt><dd>${fa(wl.area)}</dd>${wl.category?`<dt>지목</dt><dd>${esc(wl.category)}</dd>`:''}`:''}</dl><p class="case-note">검증 결과: ${judge}</p></section>`;
     }
     $('#listing-detail').innerHTML=`<div class="detail-top"><button type="button" class="detail-back" data-explore="back-list">← 매물 목록</button><button class="detail-close" data-explore="close" aria-label="${onbidMode?'공매':'경매'} 상세 닫기">×</button></div>
-      <div class="detail-content"><p class="detail-location">${esc(rowTitle(row))}<em class="pick-badge detail-pick-badge auction-badge">${onbidMode?'공매':'경매'}</em>${auctionFlagBadges(row,6)}${rights?`<em class="pick-badge risk-badge">인수권리</em>`:''}</p><h2 tabindex="-1" id="detail-title">${money(totals.min)}${pricePerAreaMarkup(totals.min,(inBatch&&bundleLots.length)?bundleLots.reduce((s,r)=>s+(Number(r.landAreaM2)||Number(r.areaM2)||0),0):(row.landAreaM2??row.areaM2))}</h2>
+      <div class="detail-content"><p class="detail-location">${esc(rowTitle(row))}<em class="pick-badge detail-pick-badge auction-badge">${onbidMode?'공매':'경매'}</em>${auctionFlagBadges(row,6)}${rights?`<em class="pick-badge risk-badge">인수권리</em>`:''}</p><h2 tabindex="-1" id="detail-title">${money(totals.min)}${pricePerAreaMarkup(totals.min,(inBatch&&bundleAreaM2>0)?bundleAreaM2:(row.landAreaM2??row.areaM2))}</h2>
       <div id="teojabi-score" class="teojabi-score-host" aria-live="polite"></div>
       <p class="detail-listing-number">${onbidMode?'물건관리번호':'사건번호'} ${esc(a.caseNo||'')} · ${esc(a.courtName||'')} ${esc(a.deptName||'')}</p>
       <div class="detail-conversion"><a class="primary" href="${onbidMode?sourceUrl:'https://www.courtauction.go.kr/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ159M00.xml&pgjId=159M00'}" target="_blank" rel="noopener noreferrer">${onbidMode?'온비드 공매 원문 ↗':'법원경매정보에서 사건 검색 ↗'}</a><button class="outline" data-explore="copy-auction">물건 정보 복사</button><button class="outline" data-explore="favorite" data-id="${esc(row.id)}" aria-pressed="${Boolean(member.get('favorite',row.id))}">${member.get('favorite',row.id)?'♥ 찜함':'♡ 찜하기'}</button><small>${onbidMode?'입찰 전 온비드 공고 원문을 확인하세요.':`사건번호 ${esc(a.caseNo||'')}를 검색창에 입력해 원문(매각물건명세서·현황조사서)을 확인하세요.`}</small></div>
@@ -1408,4 +1410,6 @@ export function mountExplorer(root,{conditions,onEdit,onConditionsChange,onAnaly
   }
   return ()=>{document.body.classList.remove('map-results-open');disposed=true;clearTimeout(loadTimer);quickFilters.destroy();abort.abort();closeComparison?.();closeContext?.();closeRecords?.();closeLand?.();closeCommercial?.();closeSurrounding?.();closeStreetPreview?.();closeStreet?.();map.destroy();};
 }
+
+
 

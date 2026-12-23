@@ -73,11 +73,15 @@ function zoneFactsOf(listing) {
 function priceCategory(listing, nearby, official) {
   const base = { key: 'price', label: '가격 경쟁력', weight: 0.35 };
   const price = num(listing?.priceWon);
-  const land = num(listing?.areaM2);
+  const declaredLand = num(listing?.landAreaM2);
+  const land = listing?.kind === 'building' && declaredLand > 0 ? declaredLand : num(listing?.areaM2);
   const floor = num(listing?.floorAreaM2);
   if (!(price > 0)) return { ...base, available: false, score: null, metrics: [] };
-  // 가격 비교 기준은 대지면적으로 통일(사이트 실거래 표기와 동일).
-  const rawCases = nearby?.cases || [];
+  // 가격 비교 기준은 대지면적(㎡)으로 통일. 건물 물건은 대지면적 컬럼을 우선한다.
+  const allCases = nearby?.cases || [];
+  const subjectKind = listing?.kind === 'land' ? 'land' : 'building';
+  const sameKind = allCases.filter(c => c.kind === subjectKind);
+  const rawCases = sameKind.length ? sameKind : allCases;
   const basisLabel = '대지면적 기준';
   const subjArea = land > 0 ? land : floor;
   if (!(subjArea > 0)) return { ...base, available: false, score: null, metrics: [] };

@@ -73,7 +73,7 @@ const auctionToListing=row=>{
     pnu:/^\d{19}$/.test(String(row.pnu||''))?row.pnu:null,position,
     priceWon:row.min_price==null?null:Number(row.min_price),areaM2:row.obj_area_m2!=null?Number(row.obj_area_m2):(row.area_max==null?null:Number(row.area_max)),
     buildingAreaM2:row.building_area_m2==null?null:Number(row.building_area_m2),landAreaM2:row.land_area_m2==null?null:Number(row.land_area_m2),areaSource:row.area_source||'listed',
-    floorAreaM2:null,kind:AUCTION_LAND_RE.test(usage)?'land':'building',kindConfirmed:true,
+    floorAreaM2:null,kind:!(Number(row.building_area_m2)>0)&&AUCTION_LAND_RE.test(usage)?'land':'building',kindConfirmed:true,
     description:'',floorInfo:'',areaSource:'listing',floorAreaSource:'listing',locationStatus:'pin-estimated',
     zoning:zone?{status:'matched',groups:broad?[broad]:[],entries:[{name:zone}]}:{status:'missing',groups:[],entries:[]},
     development:null,nearbyTransactions:{status:'unavailable',cases:[]},groupKey:id,
@@ -877,4 +877,5 @@ export function mountExplorer(root,{conditions,onEdit,onConditionsChange,onAnaly
   }
   return ()=>{document.body.classList.remove('map-results-open');disposed=true;clearTimeout(loadTimer);quickFilters.destroy();abort.abort();closeComparison?.();closeContext?.();closeRecords?.();closeLand?.();closeCommercial?.();closeSurrounding?.();closeStreetPreview?.();closeStreet?.();map.destroy();};
 }
+
 

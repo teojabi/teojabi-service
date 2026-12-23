@@ -17,7 +17,7 @@ function pos(item) {
 // 경매 물건(auction_item) → 점수 산식이 쓰는 매물 모양
 function fromAuction(item) {
   const usage = String(item.usage_name || '');
-  const isLand = item.obj_kind === 'land' || /토지|대지|임야|전답|잡종지|과수원|답|전/.test(usage);
+  const isLand = !(Number(item.building_area_m2) > 0) && (item.obj_kind === 'land' || /토지|대지|임야|전답|잡종지|과수원|답|전/.test(usage));
   const price = Number(item.noti_min_price ?? item.min_price);
   const area = Number(item.obj_area_m2 ?? item.area_max ?? item.land_area_m2);
   return {
@@ -64,7 +64,7 @@ async function fetchListing(key, signal) {
       const lands = rows.filter((r) => {
         const usage = String(r.usage_name || '');
         const isShare = r.is_share === true;
-        return !isShare && (r.obj_kind === 'land' || /토지|대지|임야|전답|잡종지|과수원|답|전/.test(usage));
+        return !isShare && r.kind === 'land';
       }).map(fromAuction);
       if (lands.length > 1) {
         const area = lands.reduce((s, r) => s + (Number(r.areaM2) || 0), 0);
@@ -101,4 +101,5 @@ export function loadSavedScore(key, options = {}) {
   if (!cache.has(key)) cache.set(key, compute(key, options.signal));
   return cache.get(key);
 }
+
 

@@ -341,7 +341,7 @@ const splitAuctionAddress = row => {
 // 경매 물건(auction_item)을 건물찾기 카드·지도가 쓰는 매물 모양으로 맞춘다.
 export function viewAuctionRow(row) {
   const usage = String(row.usage_name || ''), zone = String(row.use_zone || '');
-  const isLand = row.obj_kind === 'land' || /토지|대지|임야|전답|잡종지|답|전/.test(usage);
+  const isLand = !(Number(row.building_area_m2) > 0) && (row.obj_kind === 'land' || /토지|대지|임야|전답|잡종지|답|전/.test(usage));
   const broad = BROAD_ZONE.find(z => zone.includes(z[1]));
   const zoning = zone ? { status: 'matched', groups: broad ? [broad[0]] : [], entries: [{ name: zone }] } : { status: 'missing', groups: [], entries: [] };
   const id = `auction:${row.docid}`, addr = splitAuctionAddress(row);
@@ -638,3 +638,4 @@ export async function parseAssistant(message, condition, geminiKey, editedFilter
 }
 
 export { ORIGIN_LABEL };
+
