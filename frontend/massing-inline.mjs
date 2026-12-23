@@ -18,7 +18,7 @@ function loadSDK() {
   return sdkPromise;
 }
 
-const S = { inited: false, overlay: null, map: null, viewer: null, parcels: [], opts: {}, drawn: [], hideSel: false, hiddenFeatures: [], _hidT: null, massFoot: null, massH: null, massCanvas: null, massWrap: null, jump: true, cover: null, tone: 0, toneCtl: null, tonePanel: null };
+const S = { inited: false, overlay: null, map: null, viewer: null, parcels: [], opts: {}, drawn: [], hideSel: false, hiddenFeatures: [], _hidT: null, massFoot: null, massH: null, massCanvas: null, massWrap: null, jump: true, cover: null, tone: 0.5, toneCtl: null, tonePanel: null };
 
 function optimizeViewer(v) {
   if (!v) return;
@@ -456,7 +456,7 @@ function drawMass2D() {
 
 function applyTone() {
   const ov = S.overlay; if (!ov) return;
-  const L = Math.max(0, Math.min(1, S.tone == null ? 1 : S.tone));
+  const L = Math.max(0, Math.min(1, S.tone == null ? 0.5 : S.tone));
   ov.style.filter = 'saturate(' + (1 - 0.5 * L).toFixed(3) + ') contrast(' + (1 - 0.18 * L).toFixed(3) + ') brightness(' + (1 + 0.06 * L).toFixed(3) + ')';
 }
 
@@ -480,7 +480,7 @@ function buildOverlay(wrap) {
   tp.style.cssText = 'position:absolute;top:8px;right:8px;z-index:26;display:none;align-items:center;gap:4px;height:24px;box-sizing:border-box;background:var(--card,#fff);border:1px solid var(--line,#ddd);border-radius:8px;padding:0 5px;box-shadow:0 2px 8px rgba(0,0,0,.15);font:600 12px "Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;color:var(--text,#222)';
   var lab = document.createElement('span'); lab.textContent = '톤';
   var tr = document.createElement('input'); tr.type = 'range'; tr.min = '1'; tr.max = '3'; tr.step = '1'; tr.className = 'tj-tone-range'; tr.style.width = '56px'; tr.style.minWidth = '0'; tr.style.flex = '0 0 56px'; tr.style.margin = '0';
-  var initIdx = (S.tone == null ? 1 : S.tone) >= 0.75 ? 3 : ((S.tone >= 0.25) ? 2 : 1);
+  var tone0 = S.tone == null ? 0.5 : S.tone; var initIdx = tone0 >= 0.75 ? 3 : (tone0 >= 0.25 ? 2 : 1);
   tr.value = String(initIdx);
   tr.addEventListener('input', function () { S.tone = (Number(tr.value) - 1) / 2; applyTone(); });
   tp.appendChild(lab); tp.appendChild(tr);
