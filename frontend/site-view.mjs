@@ -4,7 +4,7 @@ import { openReviewExport } from './site-export.mjs';
 import { loadNaverMaps, openStreetView } from './map-controller.mjs';
 import { validateSiteInputs,constructionEstimate } from './site-inputs.mjs';
 import { selectedLedgerArea } from './land-policy.mjs';
-import { selectionKey, syncSiteRatios, renderSiteContext } from './site-context.mjs';
+import { selectionKey, syncSiteRatios, selectedSiteLimits, siteLimitSourceLabel, renderSiteContext } from './site-context.mjs?v=20261223-3d-limits-1';
 import { renderBuildingRecords } from './building-records.mjs';
 import { renderLandRecord } from './land-records.mjs';
 import { fetchArchitects, architectCardMarkup, architectLinks, initArchitectGalleries } from './architect.mjs';
@@ -16,6 +16,7 @@ export function mountSiteReview(root,{draft,onBack}) {
   const $=s=>root.querySelector(s);
   const featureCentroid=f=>{try{const rings=f.geometry.type==='MultiPolygon'?f.geometry.coordinates.flat():f.geometry.coordinates;let x=0,y=0,c=0;for(const ring of rings)for(const [lng,lat] of ring){x+=lng;y+=lat;c+=1;}return c?{lat:y/c,lng:x/c}:null;}catch{return null;}};
   draft.areaUnit??='m2';draft.unitCost??='1000';
+  const contexts=new Map(),pending=new Map(),documentCache=new Map();let contextVersion=0,lastSelection=null;
   root.innerHTML=`<section class="site-review"><button class="back" data-site="back">← ${draft.listingId?'매물 상세로 돌아가기':'처음으로'}</button><header class="site-heading"><span class="eyebrow">BUILDING & LAND</span><h1>이 땅에 무엇을 얼마나 지을 수 있을까요?</h1><p>지도에서 땅을 눌러 선택하고, 검토 조건을 입력해 보세요.</p></header><div class="site-layout"><section class="site-picker"><h2><span>01</span> 검토할 필지 선택</h2><form id="site-search"><label for="site-address">선택한 주소 · 직접 검색도 가능해요</label><div><input id="site-address" value="${esc(draft.address)}" placeholder="예: 서울특별시 금천구 시흥동 999-45" maxlength="150" autocomplete="off"><button class="outline" type="submit">필지 찾기</button></div></form><div class="site-map-wrap"><div class="site-map" role="region" aria-label="검토 필지 선택 지도"></div><button class="outline" data-site="nearby" disabled>필지 선택</button><button class="outline site-cadastral-button" data-site="cadastral" type="button" disabled aria-pressed="false">지적도</button><button class="outline site-street-button" data-site="street" type="button" disabled>거리뷰</button></div><p class="site-map-status" role="status">지도를 불러오고 있어요.</p><p class="site-search-status" role="status"></p><div class="site-parcel-list" aria-label="검색한 필지"></div><p class="site-selection-count" aria-live="polite"></p><p class="case-note">지도 경계나 목록에서 필지를 선택·해제하세요. 여러 필지를 함께 선택할 수 있어요.</p></section><section class="site-input-card"><h2><span>02</span> 검토 조건 입력</h2><div class="site-ledger-summary" aria-live="polite"></div><form id="site-inputs" novalidate><div class="site-input-grid">${[['landArea','대지면적','㎡',draft.fields.landArea],['far','용적률','%',draft.fields.far],['bcr','건폐율','%',draft.fields.bcr],['height','높이','m',draft.fields.height],['unitCost','평당 공사비','만원',draft.unitCost]].map(([key,label,unit,value])=>`<label for="site-${key}">${label}${['landArea','unitCost'].includes(key)?'':' <small>선택</small>'}<div><input id="site-${key}" name="${key}" value="${esc(value)}" type="text" inputmode="decimal" autocomplete="off" placeholder="직접 입력"><span>${unit}</span></div></label>`).join('')}</div><p class="site-area-source">${esc(draft.areaSource)} · 선택한 전체 대지의 면적인지 확인해 주세요.</p><label class="site-memo-label" for="site-memo">계획하는 용도·메모 <small>선택</small></label><textarea id="site-memo" rows="3" maxlength="1000" placeholder="예: 1층 카페, 상층부 사무실">${esc(draft.memo||'')}</textarea><p class="case-note">확인한 기준이나 검토할 가정값을 입력해 주세요. 입력값은 공식 허용치로 확정되지 않아요.</p><p class="site-input-error" role="alert"></p><button class="primary" type="submit">입력한 조건 확인</button><p class="case-note">입력한 검토는 계정에 저장하거나 파일로 내려받을 수 있어요.</p></form><div class="site-input-summary" hidden aria-live="polite"></div></section></div></section>`;
   // 데스크톱 2단: 왼쪽(01 필지 선택 → 03 확인할 사항), 오른쪽(02 조건 입력 → 입점 건축사).
   // 각 단을 독립 열로 묶어 한쪽이 커져도 다른 쪽 카드가 함께 늘어나지 않게 한다.
@@ -34,7 +35,7 @@ try{
     let mod3d=null,on3d=false;
     const setMode=three=>{on3d=three;b2.classList.toggle('active',!three);b3.classList.toggle('active',three);if(b4)b4.style.display=three?'':'none';};
     b2.addEventListener('click',()=>{if(mod3d)mod3d.unmount();if(window.__tj3d)window.__tj3d.on=false;setMode(false);var nm=$('.site-map');if(nm){nm.style.visibility='';nm.style.pointerEvents='';}try{if(typeof map!=='undefined'&&map&&map.refresh)setTimeout(function(){map.refresh();},60);}catch(e){}});
-    b3.addEventListener('click',async()=>{const list=[...selected.values()];if(!list.length){alert('필지를 먼저 선택하세요.');return;}const parcels=list.map(ringOf).filter(Boolean);const sl=window.__tj3dSlider||{};const bc=Number(sl.bcr)||Number(draft&&draft.fields&&draft.fields.bcr)||60;const fl=Number(sl.floors)||Math.max(1,Math.floor((Number(draft&&draft.fields&&draft.fields.far)||250)/Math.max(bc,1)));const f=Math.round(bc*fl);const hh=Math.round(fl*3.3);const allowedFar=Number(sl.allowedFar)||Number((document.getElementById('site-far')||{}).value)||f;try{if(!mod3d)mod3d=await import('./massing-inline.mjs');if(getComputedStyle(wrap3d).position==='static')wrap3d.style.position='relative';await mod3d.mount(wrap3d,parcels,{far:f,bcr:bc,floors:fl,height:hh,allowedFar:allowedFar,setback:Number(sl.setback)||0,edgeSetbacks:(sl.edgeSetbacks||null)});if(window.__tj3dHideExisting&&mod3d.setExisting)mod3d.setExisting(true);window.__tj3d={mod:mod3d,on:true,update:function(opts){try{var l=[...selected.values()];var ps=l.map(ringOf).filter(Boolean);mod3d.update(ps,opts||{});}catch(e){}}};var nm3=$('.site-map');if(nm3){nm3.style.visibility='hidden';nm3.style.pointerEvents='none';}setMode(true);}catch(e){alert('3D 뷰를 불러오지 못했습니다.');console.error(e);}});
+    b3.addEventListener('click',async()=>{const list=[...selected.values()];if(!list.length){alert('필지를 먼저 선택하세요.');return;}const parcels=list.map(ringOf).filter(Boolean);const sl=window.__tj3dSlider||{};const lim=selectedSiteLimits(list,contexts);const allowedFar=Number(sl.allowedFar)||Number(lim.far)||Number(draft&&draft.fields&&draft.fields.far)||250;const allowedBcr=Number(sl.allowedBcr)||Number(lim.bcr)||Number(draft&&draft.fields&&draft.fields.bcr)||60;const bc=Number(sl.bcr)||Math.max(10,Math.min(80,Math.round(allowedBcr)));const heightLimit=Number(sl.heightLimit)||Number(lim.heightM)||null;const dataFloors=Number(lim.floors)>0?Math.floor(Number(lim.floors)):null;const allowedFl=Math.max(1,Math.min(Math.max(1,Math.floor(allowedFar/Math.max(bc,1))),heightLimit?Math.max(1,Math.floor(heightLimit/3.3)):Infinity,dataFloors||Infinity));const fl=Number(sl.floors)||allowedFl;const f=Math.round(bc*fl);const hh=Math.round(fl*3.3);try{if(!mod3d)mod3d=await import('./massing-inline.mjs');if(getComputedStyle(wrap3d).position==='static')wrap3d.style.position='relative';await mod3d.mount(wrap3d,parcels,{far:f,bcr:bc,floors:fl,height:hh,allowedFar:allowedFar,allowedBcr:allowedBcr,heightLimit:heightLimit,allowedFloors:allowedFl,setback:Number(sl.setback)||0,edgeSetbacks:(sl.edgeSetbacks||null)});if(window.__tj3dHideExisting&&mod3d.setExisting)mod3d.setExisting(true);window.__tj3d={mod:mod3d,on:true,update:function(opts){try{var l=[...selected.values()];var ps=l.map(ringOf).filter(Boolean);mod3d.update(ps,opts||{});}catch(e){}}};var nm3=$('.site-map');if(nm3){nm3.style.visibility='hidden';nm3.style.pointerEvents='none';}setMode(true);}catch(e){alert('3D 뷰를 불러오지 못했습니다.');console.error(e);}});
     b4.addEventListener('click',function(){const hide=!b4.classList.contains('active');b4.classList.toggle('active',hide);window.__tj3dHideExisting=hide;if(window.__tj3d&&window.__tj3d.mod&&window.__tj3d.mod.setExisting)window.__tj3d.mod.setExisting(hide);});
     console.log('[tj3d] toggle added');
   }
@@ -57,11 +58,62 @@ try{
     bcrEl.value=bcr0;flEl.value=fl0;
     const ringArea=r=>{if(!r||r.length<3)return 0;let lon0=0,lat0=0;for(const q of r){lon0+=q[0];lat0+=q[1];}lon0/=r.length;lat0/=r.length;const mLat=110540,mLng=111320*Math.cos(lat0*Math.PI/180);const pts=r.map(q=>[(q[0]-lon0)*mLng,(q[1]-lat0)*mLat]);let a=0;for(let i=0;i<pts.length;i++){const x1=pts[i][0],y1=pts[i][1],x2=pts[(i+1)%pts.length][0],y2=pts[(i+1)%pts.length][1];a+=x1*y2-x2*y1;}return Math.abs(a)/2;};
     const selArea=()=>{try{const res=selectedLedgerArea([...selected.values()]);if(res&&res.areaM2)return Math.round(res.areaM2);}catch(e){}let s=0;for(const f of selected.values()){const a=f.properties&&f.properties.officialAreaM2;if(a){s+=Number(a);continue;}const r=ringOf2(f);if(r)s+=ringArea(r);}return Math.round(s);};
-    const sync=()=>{let allowedFar=Number(draft.fields.far)||Number((document.getElementById('site-far')||{}).value)||250;let allowedBcr=Number(draft.fields.bcr)||60;try{var ccard=document.querySelector('.site-context-card');if(ccard){var t3=ccard.textContent||'';var mf2=t3.match(/용적률\s*(?:일반기준|기준|허용)?\s*[:：]?\s*(\d{2,4})\s*%/);if(mf2){var vv=Number(mf2[1]);if(vv>=50&&vv<=2000)allowedFar=vv;}var mb2=t3.match(/건폐율\s*(?:일반기준|기준)?\s*[:：]?\s*(\d{1,3})\s*%/);if(mb2){var bb=Number(mb2[1]);if(bb>=5&&bb<=100)allowedBcr=bb;}}}catch(e){}var sig='';try{sig=[...selected.values()].map(f=>f.id).sort().join(',');}catch(e){}sig+='|'+allowedFar+'|'+allowedBcr;if(window.__tj3dSig!==sig){window.__tj3dSig=sig;bcrEl.value=String(Math.max(10,Math.min(80,Math.round(allowedBcr))));flEl.value=String(Math.max(1,Math.floor(allowedFar/Math.max(Number(bcrEl.value)||60,1))));}const bcr=Number(bcrEl.value);let fl=Number(flEl.value);const allowedFl=Math.max(1,Math.floor(allowedFar/Math.max(bcr,1)));const sMax=Math.min(200,Math.max(Math.ceil(allowedFl*2),allowedFl+5,2));flEl.max=String(sMax);if(fl>sMax){fl=sMax;flEl.value=String(fl);}const over=fl>allowedFl;const far=Math.round(bcr*fl);const site=selArea();if(site>0){draft.fields.landArea=String(site);var laEl=document.getElementById('site-landArea');if(laEl)laEl.value=String(site);}draft.fields.bcr=String(bcr);draft.fields.far=String(far);draft.fields.height=String(Math.round(fl*3.3));const foot=Math.round(site*bcr/100),total=foot*fl;
-      p.querySelector('#tj-bcr-v').textContent=bcr+'%';var flv=p.querySelector('#tj-fl-v');flv.textContent=fl+'층';flv.style.color=over?'#b91c1c':'';var wEl=p.querySelector('#tj-warn');if(wEl){if(over){wEl.style.display='block';wEl.textContent='⚠ 허용 '+allowedFl+'층 초과 — 인센티브·심의 필요';}else{wEl.style.display='none';}}
-      p.querySelector('#tj-metrics').innerHTML='<div class="tj-mass">새 건물: <b>'+fl+'층</b> · 높이 '+Math.round(fl*3.3)+'m · 연면적 약 '+total.toLocaleString()+'㎡</div><div class="tj-hint2">허용 '+allowedFl+'층 · 최대 '+sMax+'층까지</div><div class="tj-farline">건폐율 '+bcr+'% · 용적률 <b>'+far+'%</b> / 허용 '+Math.round(allowedFar)+'%</div><div class="tj-kv"><span>대지면적</span><b>'+site.toLocaleString()+'㎡</b></div><div class="tj-kv"><span>건축면적</span><b>'+foot.toLocaleString()+'㎡</b></div><div class="tj-kv"><span>연면적</span><b>'+total.toLocaleString()+'㎡</b></div><div class="tj-kv"><span>건폐율</span><b>'+bcr+'%</b></div><div class="tj-kv"><span>용적률</span><b>'+far+'% / 허용 '+Math.round(allowedFar)+'%</b></div>';
-      window.__tj3dSlider=Object.assign({},window.__tj3dSlider,{bcr:bcr,floors:fl,allowedFar:allowedFar,allowedBcr:allowedBcr,far:far,site:site,foot:foot,total:total});
-      var _k=far+'|'+bcr+'|'+fl;if(window.__tj3dLast!==_k){window.__tj3dLast=_k;if(window.__tj3d&&window.__tj3d.on&&window.__tj3d.update)window.__tj3d.update({far:far,bcr:bcr,floors:fl,allowedFar:allowedFar,height:Math.round(fl*3.3)});}
+    const sync=()=>{
+      const list=[...selected.values()];
+      const limits=selectedSiteLimits(list,contexts);
+      const dataFar=Number(limits.far)>0?Number(limits.far):null;
+      const dataBcr=Number(limits.bcr)>0?Number(limits.bcr):null;
+      const heightLimit=Number(limits.heightM)>0?Number(limits.heightM):null;
+      const dataFloors=Number(limits.floors)>0?Math.floor(Number(limits.floors)):null;
+      const savedFar=Number(draft.fields.far)>0?Number(draft.fields.far):null;
+      const savedBcr=Number(draft.fields.bcr)>0?Number(draft.fields.bcr):null;
+      const allowedFar=dataFar??savedFar??250;
+      const allowedBcr=dataBcr??savedBcr??60;
+      const bcrSlider=Math.max(10,Math.min(80,Math.round(allowedBcr)));
+      const sig=list.map(f=>f.id).sort().join(',')+'|'+allowedFar+'|'+allowedBcr+'|'+(heightLimit||'')+'|'+(dataFloors||'');
+      const allowedFlFor=bc=>Math.max(1,Math.min(Math.max(1,Math.floor(allowedFar/Math.max(bc,1))),heightLimit>0?Math.max(1,Math.floor(heightLimit/3.3)):Infinity,dataFloors||Infinity));
+      if(window.__tj3dSig!==sig){
+        window.__tj3dSig=sig;
+        const resetFl=allowedFlFor(bcrSlider);
+        flEl.max=String(Math.min(200,Math.max(Math.ceil(resetFl*2),resetFl+5,2)));
+        bcrEl.value=String(bcrSlider);
+        flEl.value=String(resetFl);
+      }
+      const bcr=Number(bcrEl.value);
+      let fl=Number(flEl.value);
+      const allowedFl=allowedFlFor(bcr);
+      const sMax=Math.min(200,Math.max(Math.ceil(allowedFl*2),allowedFl+5,2));
+      flEl.max=String(sMax);
+      if(fl>sMax){fl=sMax;flEl.value=String(fl);}
+      if(!(fl>=1)){fl=1;flEl.value='1';}
+      const over=fl>allowedFl;
+      const overHeight=heightLimit!==null&&fl*3.3>heightLimit+0.05;
+      const far=Math.round(bcr*fl);
+      const height=Math.round(fl*3.3);
+      const site=selArea();
+      if(site>0){draft.fields.landArea=String(site);var laEl=document.getElementById('site-landArea');if(laEl)laEl.value=String(site);}
+      draft.fields.bcr=String(bcr);draft.fields.far=String(far);draft.fields.height=String(height);
+      draft.siteLimits=Object.assign({},limits,{appliedFar:allowedFar,appliedBcr:allowedBcr,appliedHeight:heightLimit,allowedFloors:allowedFl});
+      const foot=Math.round(site*bcr/100),total=foot*fl;
+      p.querySelector('#tj-bcr-v').textContent=bcr+'%';
+      var flv=p.querySelector('#tj-fl-v');flv.textContent=fl+'층';flv.style.color=over?'#b91c1c':'';
+      var wEl=p.querySelector('#tj-warn');
+      if(wEl){
+        if(over||overHeight){
+          wEl.style.display='block';
+          var wparts=[];
+          if(over)wparts.push('허용 '+allowedFl+'층 초과');
+          if(overHeight)wparts.push('높이제한 '+heightLimit+'m 초과');
+          if(allowedFar)wparts.push('허용 용적률 '+Math.round(allowedFar)+'% 기준');
+          wEl.textContent='⚠ '+wparts.join(' · ')+' — 인센티브·심의 필요';
+        }else{wEl.style.display='none';}
+      }
+      var hLimitText=heightLimit!==null?' · 높이제한 '+Math.round(heightLimit)+'m':'';
+      var baseFloorsText=dataFloors?' · 기준 '+dataFloors+'층':'';
+      p.querySelector('#tj-metrics').innerHTML='<div class="tj-mass">새 건물: <b>'+fl+'층</b> · 높이 '+height+'m · 연면적 약 '+total.toLocaleString()+'㎡</div><div class="tj-hint2">허용 '+allowedFl+'층'+hLimitText+baseFloorsText+' · 최대 '+sMax+'층까지</div><div class="tj-farline">건폐율 '+bcr+'% · 용적률 <b>'+far+'%</b> / 허용 '+Math.round(allowedFar)+'%'+hLimitText+'</div><div class="tj-kv"><span>대지면적</span><b>'+site.toLocaleString()+'㎡</b></div><div class="tj-kv"><span>건축면적</span><b>'+foot.toLocaleString()+'㎡</b></div><div class="tj-kv"><span>연면적</span><b>'+total.toLocaleString()+'㎡</b></div><div class="tj-kv"><span>건폐율</span><b>'+bcr+'%</b></div><div class="tj-kv"><span>용적률</span><b>'+far+'% / 허용 '+Math.round(allowedFar)+'%</b></div>';
+      window.__tj3dSlider=Object.assign({},window.__tj3dSlider,{bcr:bcr,floors:fl,allowedFar:allowedFar,allowedBcr:allowedBcr,heightLimit:heightLimit,allowedFloors:allowedFl,far:far,height:height,site:site,foot:foot,total:total});
+      var _k=sig+'|'+far+'|'+bcr+'|'+fl+'|'+(heightLimit||'');
+      if(window.__tj3dLast!==_k){window.__tj3dLast=_k;if(window.__tj3d&&window.__tj3d.on&&window.__tj3d.update)window.__tj3d.update({far:far,bcr:bcr,floors:fl,allowedFar:allowedFar,allowedBcr:allowedBcr,heightLimit:heightLimit,height:height});}
     };
     bcrEl.addEventListener('input',sync);flEl.addEventListener('input',sync);
     sync();setTimeout(sync,0);setTimeout(sync,400);setTimeout(sync,1200);setTimeout(sync,2500);if(window.__tj3dTimer)clearInterval(window.__tj3dTimer);window.__tj3dTimer=setInterval(function(){try{sync();}catch(e){}},900);
@@ -71,7 +123,7 @@ try{
 }catch(e){console.error('[tj3d] card',e);}
 try{
   if(!root.__tj3dWired){root.__tj3dWired=true;root.addEventListener('click',function(e){var t=e.target;if(!t||!t.closest)return;if(t.closest('[data-site="export"]')||t.closest('[data-site="request-architect"]')){var n=0,it=setInterval(function(){n++;if(tjAppendReview()||n>30)clearInterval(it);},120);}});}
-  function tjAppendReview(){try{var ta=document.querySelector('dialog textarea');if(!ta||ta.value.indexOf('터잡이 3D 규모 검토')>=0)return false;var sl=window.__tj3dSlider||{};var unit=Number((document.getElementById('site-unitCost')||{}).value)||Number(draft.unitCost)||1000;var totalM2=Number(sl.total)||0;var pyeong=totalM2/3.3058;var costMan=Math.round(pyeong*unit);var line='\n--- 터잡이 3D 규모 검토 ---\n[기존·법정] 허용 용적률 '+Math.round(sl.allowedFar||0)+'% · 건폐율 '+Math.round(sl.allowedBcr||sl.bcr||0)+'%\n[조정 매스] '+(sl.floors||'-')+'층 · 건폐율 '+(sl.bcr||'-')+'% · 용적률 '+(sl.far||'-')+'%\n대지 '+Number(sl.site||0).toLocaleString()+'㎡ · 건축 '+Number(sl.foot||0).toLocaleString()+'㎡ · 연면적 '+Number(totalM2).toLocaleString()+'㎡\n평당 공사비 '+unit+'만원 → 총 공사비 약 '+Math.round(costMan/10000).toLocaleString()+'억원(참고)';ta.value+=line;return true;}catch(e){return false;}}
+  function tjAppendReview(){try{var ta=document.querySelector('dialog textarea');if(!ta||ta.value.indexOf('터잡이 3D 규모 검토')>=0)return false;var sl=window.__tj3dSlider||{};var unit=Number((document.getElementById('site-unitCost')||{}).value)||Number(draft.unitCost)||1000;var totalM2=Number(sl.total)||0;var pyeong=totalM2/3.3058;var costMan=Math.round(pyeong*unit);var line='\n--- 터잡이 3D 규모 검토 ---\n[기존·법정] 허용 용적률 '+Math.round(sl.allowedFar||0)+'% · 건폐율 '+Math.round(sl.allowedBcr||sl.bcr||0)+'%'+(sl.heightLimit?' · 높이제한 '+Math.round(sl.heightLimit)+'m':'')+'\n[조정 매스] '+(sl.floors||'-')+'층 · 건폐율 '+(sl.bcr||'-')+'% · 용적률 '+(sl.far||'-')+'%\n대지 '+Number(sl.site||0).toLocaleString()+'㎡ · 건축 '+Number(sl.foot||0).toLocaleString()+'㎡ · 연면적 '+Number(totalM2).toLocaleString()+'㎡\n평당 공사비 '+unit+'만원 → 총 공사비 약 '+Math.round(costMan/10000).toLocaleString()+'억원(참고)';ta.value+=line;return true;}catch(e){return false;}}
 
 }catch(e){console.error('[tj3d] export',e);}
   $('#site-search').before($('.site-map-wrap'));
@@ -85,19 +137,21 @@ try{
   }
   $('.site-input-grid').insertAdjacentHTML('beforebegin',`<div class="site-unit-controls" role="group" aria-label="면적 단위"><button type="button" class="outline" data-site="unit" data-unit="m2" aria-pressed="${draft.areaUnit==='m2'}">㎡</button><button type="button" class="outline" data-site="unit" data-unit="pyeong" aria-pressed="${draft.areaUnit==='pyeong'}">평</button></div>`);
   syncAreaInput();
-  const contexts=new Map(),pending=new Map(),documentCache=new Map();let contextVersion=0,lastSelection=null;
   $('.site-input-grid').insertAdjacentHTML('afterend','<div class="site-ratio-source" aria-live="polite"></div><button class="site-ratio-reset" type="button" data-site="reset-ratios">저장된 기준 다시 적용</button>');
   $('.site-col-primary').insertAdjacentHTML('beforeend','<section class="site-context-card" aria-label="이 땅에서 확인할 사항"><h2><span>03</span> 이 땅에서 확인할 사항</h2><p class="case-note">대장과 등기부터 확인하고, 그 아래에서 구역·도로·지구단위계획을 함께 살펴보세요.</p><div class="document-list site-document-actions"><div><span class="document-symbol">01</span><div><b>건축물대장</b><p>주소가 같은 표제부·총괄표제부 후보</p></div><button class="outline" data-site="documents" data-document="building" type="button" aria-expanded="false">건축물대장 보기</button></div><div><span class="document-symbol">02</span><div><b>토지(임야)대장</b><p>선택 필지의 공부상 토지 기록</p></div><button class="outline" data-site="documents" data-document="land" type="button" aria-expanded="false">토지대장 보기</button></div><div><span class="document-symbol">03</span><div><b>등기사항증명서</b><p>인터넷등기소에서 직접 열람</p></div><div class="document-actions"><button class="outline" data-site="copy-registry-address" type="button" disabled>필지 주소 복사</button><a class="outline" href="https://www.iros.go.kr/" target="_blank" rel="noopener noreferrer">열람·발급 ↗</a></div></div></div><div class="site-document-status" role="status"></div><div class="site-document-result building-records" hidden></div><div class="site-context-divider"><span>필지별 확인사항</span></div><div class="site-context-list" aria-live="polite"></div></section>');
   $('.site-col-aside').insertAdjacentHTML('beforeend','<section class="site-architect-card" aria-label="입점 건축사"><h2><span>04</span> 입점 건축사</h2><p class="case-note">검토한 필지와 조건을 건축사에게 보내면, 가능한 건축사가 직접 연락드려요.</p><input type="search" class="site-architect-search" data-architect-search placeholder="사무소(사업자) 이름·지역·분야로 찾기" aria-label="입점 건축사 검색"><div class="site-architect-list" aria-live="polite"></div><button class="primary" data-site="request-architect" type="button" disabled>건축사에게 검토받기</button><p class="site-architect-status" role="status"></p></section>');
   $('#site-inputs').insertAdjacentHTML('beforeend','<div class="site-save-actions"><button class="outline" data-site="save" type="button">검토 저장</button><button class="outline" data-site="export" type="button">검토 내보내기</button></div>');
   function renderContext() {
-    const list=[...selected.values()],common=syncSiteRatios(draft,list,contexts);
-    for(const field of ['far','bcr'])$('#site-'+field).value=draft.fields[field];
+    const list=[...selected.values()],limits=syncSiteRatios(draft,list,contexts);
+    for(const field of ['far','bcr','height'])$('#site-'+field).value=draft.fields[field];
     showCosts();
-    const manual=['far','bcr'].some(f=>draft.ratioManual?.[f]);
+    const manual=['far','bcr','height'].some(f=>draft.ratioManual?.[f]);
+    const loaded=!list.some(f=>!contexts.has(f.id));
+    const sources=[...new Set([limits.farSource,limits.bcrSource,limits.heightSource].filter(Boolean))].map(siteLimitSourceLabel);
+    const applied=[limits.far!==null,limits.bcr!==null,limits.heightM!==null].some(Boolean);
     $('.site-ratio-source').textContent=!list.length?'필지를 선택하면 용적률·건폐율이 자동으로 채워져요.':manual?'직접 수정한 검토값을 사용하고 있어요.':
-      list.some(f=>!contexts.has(f.id))?'선택한 필지의 기준을 불러오고 있어요.':
-      common.far!==null&&common.bcr!==null?`저장된 용도지역 일반기준${list.length>1?' · 선택 필지 공통값':''}을 적용했어요.`:
+      !loaded?'선택한 필지의 기준을 불러오고 있어요.':
+      applied?`저장된 ${sources.join(' · ')||'기준'}을 적용했어요.${limits.heightM!==null?` 높이제한 ${limits.heightM}m 포함.`:''}`:
       '값이 다르거나 미확정인 항목은 자동 입력하지 않아요. 아래 필지별 기준을 확인해 주세요.';
     $('.site-context-list').innerHTML=list.length?list.map(f=>renderSiteContext(f,contexts.get(f.id))).join(''):'<p class="site-context-empty">필지를 선택하면 해당 정보를 보여드려요.</p>';
     $('[data-site=reset-ratios]').disabled=!list.length;
@@ -343,7 +397,7 @@ try{
   root.addEventListener('input',e=>{
     if(e.target.matches('[data-architect-search]')){architectQuery=e.target.value;renderArchitects();return;}
     if(e.target.closest('#site-inputs')) {
-      if(['far','bcr'].includes(e.target.name)){
+      if(['far','bcr','height'].includes(e.target.name)){
         draft.ratioManual??={};draft.ratioManual[e.target.name]=true;
         $('.site-ratio-source').textContent='직접 수정한 검토값을 사용하고 있어요.';
       }
@@ -360,7 +414,7 @@ try{
     if(disposed)return;
     if(saved.pnus.every(pnu=>selected.has(pnu))){
       draft.fields=Object.fromEntries(Object.entries(saved.fields).map(([k,v])=>[k,v==null?'':String(v)]));
-      draft.ratioSelectionKey=selectionKey([...selected.values()]);draft.ratioManual={far:true,bcr:true};draft.areaSelectionKey=draft.ratioSelectionKey;draft.areaSource='저장 당시 검토값';
+      draft.ratioSelectionKey=selectionKey([...selected.values()]);draft.ratioManual={far:true,bcr:true,height:true};draft.areaSelectionKey=draft.ratioSelectionKey;draft.areaSource='저장 당시 검토값';
       for(const [k,v] of Object.entries(draft.fields))$('#site-'+k).value=v;
       $('.site-area-source').textContent='저장 당시 검토값 · 아래 현재 기준과 함께 확인해 주세요.';renderContext();
     }else{$('.site-search-status').textContent='일부 필지를 다시 찾지 못했어요. 전체 면적과 검토값을 확인해 주세요.';draft.fields.landArea='';$('#site-landArea').value='';}
