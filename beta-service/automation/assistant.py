@@ -82,13 +82,11 @@ def naver_building_facts(cur, pnu=None, address=None):
     return {}
 
 
-def origin_expression(has_curation, has_disco, has_premium):
-    """출처별 구분: property=터잡이 추천, disco_listing=디스코, 후보 테이블=터잡이 등록, 나머지 네이버."""
+def origin_expression(has_curation, has_premium):
+    """출처별 구분: property=터잡이 추천, 후보 테이블=터잡이 등록, 나머지 네이버."""
     clauses = []
     if has_premium:
         clauses.append("WHEN n.source_kind = 'premium' THEN 'premium'")
-    if has_disco:
-        clauses.append("WHEN n.source_kind = 'disco' THEN 'disco'")
     if has_curation:
         clauses.append("WHEN c.snapshot->'teojabiPick'->>'status' = 'published' THEN 'premium'")
         clauses.append("WHEN c.id IS NOT NULL THEN 'registered'")
@@ -101,8 +99,8 @@ PREMIUM_AREA_SQL = ("NULLIF(regexp_replace(COALESCE((regexp_match(p.description,
                     "'대지면적[^0-9]*([0-9][0-9,.]*)'))[1], ''), ',', '', 'g'), '')::numeric")
 
 
-def source_from(has_disco, has_premium):
-    """네이버·디스코·터잡이 추천(property) 매물을 같은 컬럼 이름으로 맞춘 검색 소스."""
+def source_from(has_premium):
+    """네이버·터잡이 추천(property) 매물을 같은 컬럼 이름으로 맞춘 검색 소스."""
     naver = '''SELECT "매물번호"::text AS "매물번호", "상태"::text AS "상태", "거래가격"::numeric AS "거래가격",
                       "대지면적"::numeric AS "대지면적", "연면적"::text AS "연면적", "대지위치"::text AS "대지위치",
                       "구"::text AS "구", "동"::text AS "동", "주용도코드명"::text AS "주용도코드명",
@@ -113,19 +111,6 @@ def source_from(has_disco, has_premium):
                FROM public.naver
                WHERE "상태" IN ('신규','유지') AND lat IS NOT NULL AND lng IS NOT NULL'''
     parts = [naver]
-    if has_disco:
-        parts.append('''SELECT d.did::text AS "매물번호", '신규'::text AS "상태", (d.price_manwon/10000.0)::numeric AS "거래가격",
-                      d.land_area_m2::numeric AS "대지면적", d.floor_area_m2::text AS "연면적", d.address::text AS "대지위치",
-                      d.gu::text AS "구", d.dong::text AS "동",
-                      (CASE d.ts WHEN 1 THEN '토지' ELSE COALESCE(NULLIF(to_jsonb(d)->>'main_use',''),'건물') END)::text AS "주용도코드명",
-                      d.use_zone::text AS "용도지역", d.road_width_m::numeric AS "도로폭_m",
-                      (CASE WHEN COALESCE((to_jsonb(d)->>'above_floors')::int,0)>0 OR COALESCE((to_jsonb(d)->>'below_floors')::int,0)>0
-                            THEN '-'||COALESCE((to_jsonb(d)->>'below_floors')::int,0)||'/'||COALESCE((to_jsonb(d)->>'above_floors')::int,0) END)::text AS "층정보",
-                      (to_jsonb(d)->>'approval_date')::text AS "사용승인일자", NULL::text AS "매물특징", (to_jsonb(d)->>'far_percent')::text AS "용적률",
-                      d.pnu::text AS pnu, d.lat::double precision AS lat, d.lng::double precision AS lng,
-                      'disco'::text AS source_kind, COALESCE(d.source_url, 'https://disco.re/m/' || d.did)::text AS source_url
-               FROM public.disco_listing d
-               WHERE d.active AND d.lat IS NOT NULL AND d.lng IS NOT NULL AND d.price_manwon IS NOT NULL AND d.price_manwon > 0''')
     if has_premium:
         parts.append('''SELECT p.id::text AS "매물번호", '신규'::text AS "상태", (p.price/100000000.0)::numeric AS "거래가격",
                       COALESCE(f.land_area_m2, ''' + PREMIUM_AREA_SQL + ''') AS "대지면적", f.floor_area_m2::text AS "연면적",
@@ -352,7 +337,7 @@ def station_distance_params(station):
 
 def row_dto(row, station, requested):
     source_kind = row.get('source_kind') or 'naver'
-    prefix = {'premium': 'premium:', 'disco': 'disco:'}.get(source_kind, 'naver:')
+    prefix = {'premium': 'premium:'}.get(source_kind, 'naver:')
     out = {
         'id': prefix + str(row['매물번호']),
         'source': source_kind,
@@ -463,18 +448,17 @@ def search(conn, filters):
         commercial_code = (commercial or {}).get('상권코드') or clean(filters.get('commercialCode'), 20)
         where, params = build_where(filters, station, commercial)
         where_sql = ' AND '.join(where)
-        cur.execute("SELECT to_regclass('public.teojabi_curation_candidates') AS a, to_regclass('public.teojabi_listing_number') AS b, to_regclass('public.disco_listing') AS d, to_regclass('public.property') AS p")
+        cur.execute("SELECT to_regclass('public.teojabi_curation_candidates') AS a, to_regclass('public.teojabi_listing_number') AS b, to_regclass('public.property') AS p")
         rel = cur.fetchone()
         has_curation = bool(rel['a'] and rel['b'])
-        has_disco = bool(rel['d'])
         has_premium = bool(rel['p'])
-        source = source_from(has_disco, has_premium)
+        source = source_from(has_premium)
         cur.execute('SELECT "구", count(*) AS n FROM ' + source + ' n WHERE ' + where_sql + ' GROUP BY "구" ORDER BY n DESC LIMIT 6', params)
         districts = [{'name': r['구'], 'count': int(r['n'])} for r in cur.fetchall() if r['구']]
         join = '' if not has_curation else ('LEFT JOIN public.teojabi_curation_candidates c ON c.source_id=n."매물번호" AND c.source_table IN (\'naver\',\'naver_land\') '
             'LEFT JOIN public.teojabi_listing_number ln ON ln.listing_id = (CASE WHEN n.source_kind=\'premium\' THEN \'premium:\' ELSE \'naver:\' END) || n."매물번호"')
-        origin = origin_expression(has_curation, has_disco, has_premium)
-        pick_no = "NULL" if not has_curation else "CASE WHEN n.source_kind='disco' THEN NULL WHEN c.id IS NOT NULL THEN COALESCE(c.snapshot->'teojabiPick'->>'pickNo', ln.teojabi_no) WHEN n.source_kind='premium' THEN ln.teojabi_no ELSE NULL END"
+        origin = origin_expression(has_curation, has_premium)
+        pick_no = "NULL" if not has_curation else "CASE WHEN c.id IS NOT NULL THEN COALESCE(c.snapshot->'teojabiPick'->>'pickNo', ln.teojabi_no) WHEN n.source_kind='premium' THEN ln.teojabi_no ELSE NULL END"
         select_point = ''
         if station:
             # 요청한 역까지의 거리를 결과에 실어 보낸다. ORDER BY와 같은 좌표를 두 번 쓰지 않는다.
@@ -550,19 +534,17 @@ def search(conn, filters):
                 if key == 'mainUse' and merged.get('mainUse') in ('건물', '토지'): merged[key] = value
                 elif not merged.get(key): merged[key] = value
             row['buildingFacts'] = merged or None
-        grouped = {'premium': [], 'registered': [], 'disco': [], 'naver': []}
+        grouped = {'premium': [], 'registered': [], 'naver': []}
         for row in rows:
             grouped[row['origin']].append(row)
-        # 터잡이 추천·등록 → 디스코 → 네이버 순으로 보여준다.
-        ordered = grouped['premium'] + grouped['registered'] + grouped['disco'] + grouped['naver']
+        # 터잡이 추천·등록 → 네이버 순으로 보여준다.
+        ordered = grouped['premium'] + grouped['registered'] + grouped['naver']
         groups = [{'key': row['id'], 'pnu': row.get('pnu'), 'representative': None, 'listings': []} for row in ordered[:limit]]
         for group, row in zip(groups, ordered[:limit]):
             group['representative'] = row
         counts = {k: len(v) for k, v in grouped.items()}
         # 출처별 집계를 한 번의 스캔으로 계산한다(통합 소스 반복 스캔 방지).
         agg = 'SELECT count(*) AS total'
-        if has_disco:
-            agg += ", count(*) FILTER (WHERE n.source_kind='disco') AS disco"
         if has_premium:
             agg += ", count(*) FILTER (WHERE n.source_kind='premium') AS premium_prop"
         if has_curation:
@@ -574,9 +556,8 @@ def search(conn, filters):
         origin_totals = {
             'premium': (int(aggrow.get('premium_cand') or 0) if has_curation else 0) + (int(aggrow.get('premium_prop') or 0) if has_premium else 0),
             'registered': int(aggrow.get('registered') or 0) if has_curation else 0,
-            'disco': int(aggrow.get('disco') or 0) if has_disco else 0,
         }
-        origin_totals['naver'] = total - origin_totals['premium'] - origin_totals['registered'] - origin_totals['disco']
+        origin_totals['naver'] = total - origin_totals['premium'] - origin_totals['registered']
         relax = relaxations(cur, source, filters, station, where, params, total, commercial) if total == 0 else []
         commercial_info = commercial_summary(cur, commercial_code) if commercial_code else None
     result = {'status': 'ready', 'total': total, 'groups': groups, 'districts': districts,

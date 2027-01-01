@@ -258,7 +258,6 @@ async function naverListing(sourceId) {
 }
 async function findListing(id) {
   const key=String(id||'');
-  if(key.startsWith('disco:'))return discoListing(key.slice('disco:'.length));
   if(key.startsWith('auction:'))return auctionListing(key.slice('auction:'.length));
   if(key.startsWith('onbid:'))return onbidListing(key.slice('onbid:'.length));
   const data=await catalog();
@@ -308,8 +307,6 @@ async function auctionListing(docid) {
     return value;
   } catch {return null;}
 }
-// 비서가 찾은 디스코 매물도 상세·실거래 조회에 쓸 수 있게 같은 모양으로 맞춘다.
-const validDiscoListingId=id=>typeof id==='string'&&/^disco:[A-Za-z0-9]{4,24}$/.test(id);
 // 경매 물건(auction_item)은 카탈로그에 없어 좌표 기반으로 상세·주변 실거래를 조회한다.
 const validAuctionListingId=id=>typeof id==='string'&&/^auction:[A-Za-z0-9]{4,40}$/.test(id);
 // 공매 물건(onbid_item)도 카탈로그에 없어 좌표 기반으로 상세·주변 실거래를 조회한다.
@@ -332,18 +329,6 @@ async function onbidListing(value) {
       priceWon:it.lowst_bid_prc==null?null:Number(it.lowst_bid_prc),areaM2:it.land_area_m2==null?null:Number(it.land_area_m2),floorAreaM2:null,
       description:'',floorInfo:'',kind:'building',kindConfirmed:true,areaSource:'listing',floorAreaSource:'listing',locationStatus:'pin-estimated',
       zoning:{status:'missing',groups:[],entries:[]},development:null,nearbyTransactions:{status:'unavailable',cases:[]},origin:'onbid'};
-  } catch {return null;}
-}
-async function discoListing(sourceId) {
-  if(!/^[A-Za-z0-9]{4,24}$/.test(String(sourceId||'')))return null;
-  try {
-    const raw=await localRead('disco-listing',String(sourceId));
-    if(!raw||raw.status!=='ready')return null;
-    return {id:`disco:${raw.sourceId}`,source:'disco',sourceId:raw.sourceId,sourceUrl:'',district:raw.district||'',neighborhood:raw.neighborhood||'',
-      address:raw.address||'',pnu:raw.pnu||null,position:raw.position||null,priceWon:raw.priceWon||null,
-      areaM2:raw.areaM2||null,floorAreaM2:raw.floorAreaM2||null,description:'',floorInfo:'',
-      zoning:raw.zoning||{status:'missing',groups:[],entries:[]},development:null,kind:raw.kind||'building',kindConfirmed:true,
-      areaSource:'listing',floorAreaSource:'listing',locationStatus:'pin-estimated',nearbyTransactions:{status:'unavailable',cases:[]}};
   } catch {return null;}
 }
 async function catalog() {
@@ -805,7 +790,7 @@ createServer(async (request, response) => {
     const land=path.startsWith('/api/land-record/');
     const operation=land?'land-record':registers?'registers':compact?'context':'risk';
     const id=path.slice(land?'/api/land-record/'.length:registers?'/api/building-records/'.length:compact?'/api/site-context/'.length:'/api/risk/'.length),cacheKey=`${operation}:${id}`;
-    if(!validListingId(id)&&!validDiscoListingId(id)&&!validAuctionListingId(id)&&!validOnbidListingId(id)){send(response,request,{status:'missing'},404);return;}
+    if(!validListingId(id)&&!validAuctionListingId(id)&&!validOnbidListingId(id)){send(response,request,{status:'missing'},404);return;}
     try {
       // 경매·공매 물건은 카탈로그에 없어도 대장·구역 조회가 되도록 한다.
       const data=await catalog().catch(error=>{if(validAuctionListingId(id)||validOnbidListingId(id))return {rows:[]};throw error;});
@@ -824,7 +809,7 @@ createServer(async (request, response) => {
   if(path.startsWith('/api/nearby-transactions/')) {
     await refreshTransactionVersion().catch(()=>{});
     const id=path.slice('/api/nearby-transactions/'.length);
-    if(!validListingId(id)&&!validDiscoListingId(id)&&!validAuctionListingId(id)&&!validOnbidListingId(id)){send(response,request,{status:'missing',cases:[]},404);return;}
+    if(!validListingId(id)&&!validAuctionListingId(id)&&!validOnbidListingId(id)){send(response,request,{status:'missing',cases:[]},404);return;}
     try {
       // 경매·공매 물건은 카탈로그에 없어 좌표로 계산하므로, 카탈로그가 없어도 계속 진행한다.
       const data=await catalog().catch(error=>{if(validAuctionListingId(id)||validOnbidListingId(id))return {rows:[]};throw error;});

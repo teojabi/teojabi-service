@@ -440,7 +440,7 @@ export class NotificationsService {
     const items: Alert[] = [];
     // '안 본 매물'은 매일 보낸다. 그날만 조회 기록을 모은다.
     const specialDay = includeConditions && !options.skipSpecials;
-    const seen = specialDay ? await this.seenListingIds(userId).catch(() => ({ naver: [] as string[], disco: [] as string[], auction: [] as string[], onbid: [] as string[] })) : { naver: [] as string[], disco: [] as string[], auction: [] as string[], onbid: [] as string[] };
+    const seen = specialDay ? await this.seenListingIds(userId).catch(() => ({ naver: [] as string[], auction: [] as string[], onbid: [] as string[] })) : { naver: [] as string[], auction: [] as string[], onbid: [] as string[] };
 
     const favAuction = includeFavorites
       ? saved.filter((r) => r.kind === 'favorite' && r.key.startsWith('auction:')).map((r) => r.key.slice('auction:'.length))
@@ -843,7 +843,6 @@ export class NotificationsService {
     if (item.type === 'notice') return '공지';
     const key = String(item.key || '');
     if (key.startsWith('naver:')) return '네이버';
-    if (key.startsWith('disco:')) return '디스코';
     return '매물';
   }
 
@@ -912,12 +911,12 @@ export class NotificationsService {
         if (st.length) station = { lat: Number(st[0].lat), lng: Number(st[0].lng) };
       } catch { /* 역 조회 실패 시 거리 조건 생략 */ }
     }
-    // 같은 주소(필지)가 여러 출처(네이버·디스코·터잡이 추천)에 있으면 하나만 추천한다.
+    // 같은 주소(필지)가 여러 매물에 있으면 하나만 추천한다.
     const keyOf = (r: any) => {
       const pnu = String(r.pnu || '').trim();
       return /^\d{19}$/.test(pnu) ? `pnu:${pnu}` : `addr:${String(r.address || '').replace(/\s+/g, '').slice(0, 40)}`;
     };
-    const candidates: Array<{ source: 'naver' | 'disco'; row: any; key: string }> = [];
+    const candidates: Array<{ source: 'naver'; row: any; key: string }> = [];
 
     // '새 매물'은 매물번호가 아니라 대지위치 기준이다. 재등록(같은 주소) 제외는 아래에서 한 번에 처리한다.
     const naverCond: Prisma.Sql[] = [Prisma.sql`n.first_seen_at > ${cursor}`, Prisma.sql`coalesce(n."매물특징",'') !~ '숙박|호텔|객실|레지던스|오피스텔|호실|모텔'`];
@@ -942,43 +941,23 @@ export class NotificationsService {
              n."구" AS district, n."동" AS dong, n."주용도코드명" AS use, n."용도지역" AS zone, n."도로폭_m" AS road, n.pnu AS pnu
       FROM public.naver n WHERE ${Prisma.join(naverCond, ' AND ')}
       ORDER BY ${naverOrder} LIMIT 30`);
-    for (const r of (await this.freshAddressRows(naverRows, 'naver', cursor)).slice(0, 3)) candidates.push({ source: 'naver', row: r, key: keyOf(r) });
-
-    const discoCond: Prisma.Sql[] = [Prisma.sql`d.first_seen_at > ${cursor}`, Prisma.sql`d.active IS TRUE`];
-    if (districts.length) discoCond.push(Prisma.sql`d.gu IN (${Prisma.join(districts)})`);
-    if (budgetWon) discoCond.push(Prisma.sql`d.price_manwon <= ${budgetWon / 1e4}`);
-    if (minArea) discoCond.push(Prisma.sql`d.land_area_m2 >= ${minArea}`);
-    if (maxArea) discoCond.push(Prisma.sql`d.land_area_m2 <= ${maxArea}`);
-    if (station && maxDistance) discoCond.push(Prisma.sql`ST_Distance(ST_SetSRID(ST_MakePoint(d.lng,d.lat),4326)::geography, ST_SetSRID(ST_MakePoint(${station.lng},${station.lat}),4326)::geography) <= ${maxDistance}`);
-    const discoOrder = sort === 'ppp' ? Prisma.sql`(d.price_manwon / NULLIF(d.land_area_m2, 0)) ASC NULLS LAST`
-      : sort === 'area' ? Prisma.sql`d.land_area_m2 DESC NULLS LAST`
-      : sort === 'price-desc' ? Prisma.sql`d.price_manwon DESC NULLS LAST`
-      : sort === 'price' ? Prisma.sql`d.price_manwon ASC NULLS LAST`
-      : Prisma.sql`d.first_seen_at DESC`;
-    const discoRows = await this.prisma.$queryRaw<any[]>(Prisma.sql`
-      SELECT d.did AS id, d.price_manwon AS price_manwon, d.land_area_m2 AS land, d.address AS address,
-             d.gu AS district, d.dong AS dong, d.main_use AS use, d.use_zone AS zone, d.pnu AS pnu
-      FROM public.disco_listing d WHERE ${Prisma.join(discoCond, ' AND ')}
-      ORDER BY ${discoOrder} LIMIT 30`);
-    for (const r of (await this.freshAddressRows(discoRows, 'disco', cursor)).slice(0, 3)) candidates.push({ source: 'disco', row: r, key: keyOf(r) });
+    for (const r of (await this.freshAddressRows(naverRows, cursor)).slice(0, 3)) candidates.push({ source: 'naver', row: r, key: keyOf(r) });
 
     const seen = new Set<string>();
     for (const c of candidates) {
       if (seen.has(c.key)) continue;
       seen.add(c.key);
-      out.push(this.listingAlert(c.row, c.source, conditionName));
+      out.push(this.listingAlert(c.row, conditionName));
     }
     return out;
   }
 
   // 커서 이전에 이미 있던 대지위치는 재등록으로 보고 제외한다. 상관 서브쿼리 대신 후보 주소만 한 번에 조회한다.
-  private async freshAddressRows(rows: any[], source: 'naver' | 'disco', cursor: Date): Promise<any[]> {
+  private async freshAddressRows(rows: any[], cursor: Date): Promise<any[]> {
     const addrs = [...new Set(rows.map((r) => String(r.address || '').trim()).filter(Boolean))];
     if (!addrs.length) return rows;
     try {
-      const known = source === 'naver'
-        ? await this.prisma.$queryRaw<Array<{ a: string }>>`SELECT DISTINCT "대지위치" AS a FROM public.naver WHERE "대지위치" IN (${Prisma.join(addrs)}) AND first_seen_at <= ${cursor}`
-        : await this.prisma.$queryRaw<Array<{ a: string }>>`SELECT DISTINCT address AS a FROM public.disco_listing WHERE address IN (${Prisma.join(addrs)}) AND first_seen_at <= ${cursor}`;
+      const known = await this.prisma.$queryRaw<Array<{ a: string }>>`SELECT DISTINCT "대지위치" AS a FROM public.naver WHERE "대지위치" IN (${Prisma.join(addrs)}) AND first_seen_at <= ${cursor}`;
       const knownSet = new Set(known.map((k) => String(k.a || '').trim()));
       return rows.filter((r) => !knownSet.has(String(r.address || '').trim()));
     } catch {
@@ -987,12 +966,11 @@ export class NotificationsService {
   }
 
   // 사용자가 이미 본(조회·찜·이전 알림) 매물 키를 출처별로 모은다.
-  private async seenListingIds(userId: string): Promise<{ naver: string[]; disco: string[]; auction: string[]; onbid: string[] }> {
-    const naver = new Set<string>(), disco = new Set<string>(), auction = new Set<string>(), onbid = new Set<string>();
+  private async seenListingIds(userId: string): Promise<{ naver: string[]; auction: string[]; onbid: string[] }> {
+    const naver = new Set<string>(), auction = new Set<string>(), onbid = new Set<string>();
     const add = (key: unknown) => {
       const k = String(key || '');
       if (k.startsWith('naver:')) naver.add(k.slice('naver:'.length));
-      else if (k.startsWith('disco:')) disco.add(k.slice('disco:'.length));
       else if (k.startsWith('auction:')) auction.add(k.slice('auction:'.length));
       else if (k.startsWith('onbid:')) onbid.add(k.slice('onbid:'.length));
     };
@@ -1007,11 +985,11 @@ export class NotificationsService {
         SELECT item_key AS k FROM public.notification_item WHERE user_id=${userId}`;
       for (const r of alerted) add(r.k);
     } catch { /* 조회 실패 시 빈 집합 */ }
-    return { naver: [...naver], disco: [...disco], auction: [...auction], onbid: [...onbid] };
+    return { naver: [...naver], auction: [...auction], onbid: [...onbid] };
   }
 
   // 조건에 맞는 '아직 안 보신 매물' 최대 2건. 정렬은 평당가 낮은 순 고정.
-  private async discoveryAlert(payload: any, conditionName: string, seen: { naver: string[]; disco: string[] }, want = 2): Promise<Alert[]> {
+  private async discoveryAlert(payload: any, conditionName: string, seen: { naver: string[] }, want = 2): Promise<Alert[]> {
     const districts = Array.isArray(payload?.districts) ? payload.districts.filter((d: any) => typeof d === 'string') : [];
     const zones = Array.isArray(payload?.zones) ? payload.zones.filter((z: any) => typeof z === 'string') : [];
     const budgetWon = Number(payload?.budgetWon) || 0;
@@ -1036,27 +1014,12 @@ export class NotificationsService {
              n."구" AS district, n."동" AS dong, n."주용도코드명" AS use, n."용도지역" AS zone, n."도로폭_m" AS road, n.pnu AS pnu
       FROM public.naver n WHERE ${Prisma.join(naverCond, ' AND ')}
       ORDER BY (n."거래가격" / NULLIF(n."대지면적", 0)) ASC NULLS LAST LIMIT ${want}`);
-    for (const r of rows) out.push(this.listingAlert(r, 'naver', conditionName, '아직 안 보신 매물', '', 'discovery'));
-
-    if (out.length < want) {
-      const discoCond: Prisma.Sql[] = [Prisma.sql`d.active IS TRUE`, Prisma.sql`d.land_area_m2 > 0`, Prisma.sql`d.price_manwon > 0`, Prisma.sql`coalesce(d.main_use,'') !~ '숙박|호텔|레지던스|오피스텔|모텔|생활형'`];
-      if (districts.length) discoCond.push(Prisma.sql`d.gu IN (${Prisma.join(districts)})`);
-      if (budgetWon) discoCond.push(Prisma.sql`d.price_manwon <= ${budgetWon / 1e4}`);
-      if (minArea) discoCond.push(Prisma.sql`d.land_area_m2 >= ${minArea}`);
-      if (maxArea) discoCond.push(Prisma.sql`d.land_area_m2 <= ${maxArea}`);
-      if (seen.disco.length) discoCond.push(Prisma.sql`d.did NOT IN (${Prisma.join(seen.disco)})`);
-      const drows = await this.prisma.$queryRaw<any[]>(Prisma.sql`
-        SELECT d.did AS id, d.price_manwon AS price_manwon, d.land_area_m2 AS land, d.address AS address,
-               d.gu AS district, d.dong AS dong, d.main_use AS use, d.use_zone AS zone, d.pnu AS pnu
-        FROM public.disco_listing d WHERE ${Prisma.join(discoCond, ' AND ')}
-        ORDER BY (d.price_manwon / NULLIF(d.land_area_m2, 0)) ASC NULLS LAST LIMIT ${want - out.length}`);
-      for (const r of drows) out.push(this.listingAlert(r, 'disco', conditionName, '아직 안 보신 매물', '', 'discovery'));
-    }
+    for (const r of rows) out.push(this.listingAlert(r, conditionName, '아직 안 보신 매물', '', 'discovery'));
     return out;
   }
 
-  private listingAlert(r: any, source: 'naver' | 'disco', conditionName: string, kindLabel = '맞춤 매물', note = '', special: 'discovery' | null = null): Alert {
-    const priceWon = source === 'naver' ? (Number(r.price) || 0) * 1e8 : (Number(r.price_manwon) || 0) * 1e4;
+  private listingAlert(r: any, conditionName: string, kindLabel = '맞춤 매물', note = '', special: 'discovery' | null = null): Alert {
+    const priceWon = (Number(r.price) || 0) * 1e8;
     const detail = [
       String(r.use || '').trim() || '용도 미기재',
       this.money(priceWon),
@@ -1067,7 +1030,7 @@ export class NotificationsService {
     ].filter(Boolean).join(' · ');
     return {
       type: 'listing',
-      key: `${source}:${r.id}`,
+      key: `naver:${r.id}`,
       origin: 'condition',
       conditionName,
       date: this.date(),

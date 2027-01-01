@@ -70,7 +70,6 @@ begin
   -- 데이터 신선도(시간) — 로더가 실제 수집·갱신한 시각 기준.
   -- naver는 매일 신규가 들어와 first_seen_at이 전진, 나머지는 crawled_at/last_seen_at이 수집 시각.
   select round(extract(epoch from (now() - max(first_seen_at))) / 3600) into v_naver_h from naver;
-  select round(extract(epoch from (now() - max(last_seen_at))) / 3600) into v_disco_h from disco_listing where active is true;
   select round(extract(epoch from (now() - max(crawled_at))) / 3600) into v_auction_h from auction_item;
   select round(extract(epoch from (now() - max(crawled_at))) / 3600) into v_onbid_h from onbid_item;
 
@@ -80,7 +79,6 @@ begin
 
   -- 이상 여부
   if v_naver_h   is null or v_naver_h   > 30 then v_issues := v_issues + 1; end if;
-  if v_disco_h   is null or v_disco_h   > 30 then v_issues := v_issues + 1; end if;
   if v_auction_h is null or v_auction_h > 36 then v_issues := v_issues + 1; end if;
   if v_onbid_h   is null or v_onbid_h   > 36 then v_issues := v_issues + 1; end if;
   if v_cursor_h  is null or v_cursor_h  > 26 then v_issues := v_issues + 1; end if;

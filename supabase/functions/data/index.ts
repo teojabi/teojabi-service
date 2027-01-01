@@ -137,14 +137,6 @@ function buildNaverListing(raw) {
     zoning: raw.zoning || { status: "missing", groups: [], entries: [] }, development: null, kind: raw.kind || "building", kindConfirmed: true,
     areaSource: "listing", floorAreaSource: "listing", locationStatus: "pin-estimated", nearbyTransactions: { status: "unavailable", cases: [] } };
 }
-function buildDiscoListing(raw) {
-  if (!raw || raw.status !== "ready") return null;
-  return { id: `disco:${raw.sourceId}`, source: "disco", sourceId: raw.sourceId, sourceUrl: "", district: raw.district || "", neighborhood: raw.neighborhood || "",
-    address: raw.address || "", pnu: raw.pnu || null, position: raw.position || null, priceWon: raw.priceWon || null,
-    areaM2: raw.areaM2 || null, floorAreaM2: raw.floorAreaM2 || null, description: "", floorInfo: "",
-    zoning: raw.zoning || { status: "missing", groups: [], entries: [] }, development: null, kind: raw.kind || "building", kindConfirmed: true,
-    areaSource: "listing", floorAreaSource: "listing", locationStatus: "pin-estimated", nearbyTransactions: { status: "unavailable", cases: [] } };
-}
 function splitAuctionAddress(item) {
   const full = String(item.full_address || "").trim(), lot = String(item.lot_no || "").trim();
   let land = full, detail = String(item.building_list || "").trim();
@@ -179,7 +171,6 @@ function buildOnbidListing(item) {
 }
 async function findListingEdge(database, data, id) {
   const key = String(id || "");
-  if (key.startsWith("disco:")) { const { data: raw } = await database.rpc("teojabi_disco_listing", { p_id: key.slice(6) }); return buildDiscoListing(raw); }
   if (key.startsWith("auction:")) { const { data: raw } = await database.rpc("teojabi_auction_item", { p_docid: key.slice(8) }); return buildAuctionListing(raw); }
   if (key.startsWith("onbid:")) {
     const [cltr, pbct] = key.slice(6).split("::");
@@ -392,7 +383,7 @@ Deno.serve(async (request: Request) => {
       const land = path.startsWith("/api/land-record/");
       const operation = land ? "land-record" : registers ? "registers" : compact ? "context" : "risk";
       const id = decodeURIComponent(path.slice(land ? "/api/land-record/".length : registers ? "/api/building-records/".length : compact ? "/api/site-context/".length : "/api/risk/".length));
-      const validId = /^(?:(?:naver|naver-land):\d{1,30}|premium:[a-f0-9-]{36})$/.test(id) || /^disco:[A-Za-z0-9]{4,24}$/.test(id) || /^auction:[A-Za-z0-9]{4,40}$/.test(id) || /^onbid:[A-Za-z0-9:._-]{4,80}$/.test(id);
+      const validId = /^(?:(?:naver|naver-land):\d{1,30}|premium:[a-f0-9-]{36})$/.test(id) || /^auction:[A-Za-z0-9]{4,40}$/.test(id) || /^onbid:[A-Za-z0-9:._-]{4,80}$/.test(id);
       if (!validId) return json({ status: "missing" }, 404, origin);
       const data = catalog(snaps);
       const listing = await findListingEdge(db, data, id);
@@ -439,7 +430,7 @@ Deno.serve(async (request: Request) => {
     }
     if (path.startsWith("/api/nearby-transactions/")) {
       const id = decodeURIComponent(path.slice("/api/nearby-transactions/".length));
-      const validId = /^(?:(?:naver|naver-land):\d{1,30}|premium:[a-f0-9-]{36})$/.test(id) || /^disco:[A-Za-z0-9]{4,24}$/.test(id) || /^auction:[A-Za-z0-9]{4,40}$/.test(id) || /^onbid:[A-Za-z0-9:._-]{4,80}$/.test(id);
+      const validId = /^(?:(?:naver|naver-land):\d{1,30}|premium:[a-f0-9-]{36})$/.test(id) || /^auction:[A-Za-z0-9]{4,40}$/.test(id) || /^onbid:[A-Za-z0-9:._-]{4,80}$/.test(id);
       if (!validId) return json({ status: "missing", cases: [] }, 404, origin);
       const data = catalog(snaps);
       let listing = await findListingEdge(db, data, id)
