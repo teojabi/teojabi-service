@@ -73,17 +73,21 @@ export class PublicDataService {
       orderBy: { refYear: 'desc' },
     });
 
-    // TODO: 남은 용적률/터잡이 지수 조회 테이블은 추후 변경 예정 (현재: master_map)
-    const [masterMapMetric] = await this.prisma.$queryRaw<
-      Array<{ remainingFar: number | null; teojabiScore: number | null }>
+    // 남은 용적률은 master_land의 최대용적률과 건축물대장 현재 용적률로 계산한다.
+    const [landMetric] = await this.prisma.$queryRaw<
+      Array<{ maxFar: unknown }>
     >`
-      SELECT
-        "용적률차이" AS "remainingFar",
-        "투자점수" AS "teojabiScore"
-      FROM master_map
+      SELECT "최대용적률" AS "maxFar"
+      FROM public.master_land
       WHERE pnu = ${pnu}
       LIMIT 1
     `;
+    const maxFar = Number(landMetric?.maxFar);
+    const currentFar = Number(building.vlRat);
+    const remainingFar =
+      Number.isFinite(maxFar) && maxFar > 0 && Number.isFinite(currentFar)
+        ? Math.round((maxFar - currentFar) * 10) / 10
+        : null;
 
     // 용도지역 구역명으로 법정 건폐율·용적률 매칭
     const zoneNames = landUseList
@@ -158,8 +162,8 @@ export class PublicDataService {
         hoNo: s.hoNo,
       })),
       metrics: {
-        remainingFar: masterMapMetric?.remainingFar ?? null,
-        teojabiScore: masterMapMetric?.teojabiScore ?? null,
+        remainingFar,
+        teojabiScore: null as number | null,
       },
     };
   }
