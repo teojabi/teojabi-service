@@ -52,10 +52,6 @@ export class PublicDataService {
 
     const building = await this.prisma.buildingInfo.findUnique({
       where: { pnu },
-      include: {
-        floorStatuses: { orderBy: [{ flrSortNo: 'desc' }, { flrNo: 'asc' }] },
-        stores: { orderBy: { storeNm: 'asc' } },
-      },
     });
 
     if (!building) {
@@ -145,22 +141,8 @@ export class PublicDataService {
           pricePerSqm: p.pricePerSqm.toString(),
         })),
       },
-      floorStatuses: building.floorStatuses.map((f) => ({
-        flrNo: f.flrNo,
-        flrNoNm: f.flrNoNm,
-        flrSortNo: f.flrSortNo,
-        flrArea: f.flrArea,
-        flrMainPurps: f.flrMainPurps,
-        strctCdNm: f.strctCdNm,
-      })),
-      stores: building.stores.map((s) => ({
-        storeId: s.storeId,
-        storeNm: s.storeNm,
-        cateLargeNm: s.cateLargeNm,
-        cateMidNm: s.cateMidNm,
-        flrNo: s.flrNo,
-        hoNo: s.hoNo,
-      })),
+      floorStatuses: [],
+      stores: [],
       metrics: {
         remainingFar,
         teojabiScore: null as number | null,
