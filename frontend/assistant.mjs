@@ -8,7 +8,7 @@ import { getCondition, setCondition } from './condition-store.mjs';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = won => won > 0 ? `${(won / 1e8).toLocaleString('ko-KR', { maximumFractionDigits: 2 })}억` : '가격 미기재';
 const area = value => value > 0 ? formatArea(value, getAreaDisplayUnit()) : '면적 미기재';
-const originLabel = origin => ({ premium: '★ 터잡이 추천', registered: '터잡이 등록', disco: '디스코 매물', naver: '네이버 매물', auction: '경매 물건', onbid: '공매 물건' }[origin] || '네이버 매물');
+const originLabel = origin => ({ premium: '★ 터잡이 추천', registered: '터잡이 등록', naver: '네이버 매물', auction: '경매 물건', onbid: '공매 물건' }[origin] || '네이버 매물');
 const publicSale = origin => origin === 'auction' || origin === 'onbid';
 import { ASSISTANT_ROBOT } from './assistant-icon.mjs';
 import { logEvent } from './events.mjs';
@@ -18,7 +18,6 @@ const SCAN_MS = 7000;
 const STEPS = [
   '터잡이 등록·추천 매물을 찾는 중이에요…',
   '네이버 매물을 찾는 중이에요…',
-  '디스코 매물을 찾는 중이에요…',
   '대지위치를 검색하고 있어요…',
   '면적과 용도지역을 맞춰보는 중이에요…',
   '가까운 지하철역까지 거리를 계산하는 중이에요…',
@@ -37,7 +36,7 @@ const BUDGET_PRESETS = [10, 20, 30, 50, 100, 200];
 const AREA_PRESETS = [50, 100, 200, 300, 500];
 const ROAD_PRESETS = [4, 6, 8, 12];
 const DISTANCE_PRESETS = [100, 200, 300, 500, 1000];
-const SOURCE_ORDER = ['premium', 'registered', 'auction', 'onbid', 'naver', 'disco'];
+const SOURCE_ORDER = ['premium', 'registered', 'auction', 'onbid', 'naver'];
 // 출처별로 3개씩 번갈아 섞어, 한 소스(경매 등)만 뒤로 밀리지 않게 한다.
 function mixGroups(groups) {
   const buckets = new Map(SOURCE_ORDER.map(origin => [origin, []]));
@@ -419,8 +418,8 @@ let lastSearchUsedSaved = false;
     let reply = `<p>${esc(data.reply || '결과를 가져왔어요.').replace(/\n/g, '<br>')}</p>`;
     if (data.conditionNote) reply += `<p class="assistant-note">${esc(data.conditionNote)}</p>`;
     if (cards) reply += `<div class="assistant-cards">${cards}</div>`;
-    // 네이버·디스코 매물은 그때그때 찾는 1회성 결과라, 지금 찾은 매물임을 강조한다.
-    if (groups.some(g => ['naver', 'disco'].includes(g.representative?.origin))) reply += `<p class="assistant-note">🔎 지금 찾은 매물이에요 · 매물은 수시로 바뀔 수 있어요.</p>`;
+    // 네이버 매물은 그때그때 찾는 1회성 결과라, 지금 찾은 매물임을 강조한다.
+    if (groups.some(g => g.representative?.origin === 'naver')) reply += `<p class="assistant-note">🔎 지금 찾은 매물이에요 · 매물은 수시로 바뀔 수 있어요.</p>`;
     if (groups.length > 8) reply += `<button type="button" class="assistant-chip assistant-more" data-more>더보기 (남은 ${groups.length - 8}건)</button>`;
     if (data.commercial) {
       const c = data.commercial;
