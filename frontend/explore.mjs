@@ -702,7 +702,11 @@ export function mountExplorer(root,{conditions,onEdit,onConditionsChange,onAnaly
     for(const cardEl of root.querySelectorAll('[data-card-id]')){
       const id=cardEl.dataset.cardId;
       const rep=renderGroups.find(group=>group.representative.id===id)?.representative;
-      if(rep?.cohort==='rental')continue;
+      if(rep?.cohort==='rental'){
+        const saved=Boolean(member.get('favorite',id));
+        cardEl.insertAdjacentHTML('beforeend',`<div class="property-actions"><button class="outline" data-explore="favorite" data-id="${esc(id)}" aria-pressed="${saved}">${saved?'♥ 찜함':'♡ 찜'}</button></div>`);
+        continue;
+      }
       if(rep?.cohort==='auction'||rep?.cohort==='onbid'){
         const saved=Boolean(member.get('favorite',id));
         cardEl.insertAdjacentHTML('beforeend',`<div class="property-actions"><button class="outline" data-explore="compare-toggle" data-id="${esc(id)}" aria-pressed="${compared.has(id)}">${compared.has(id)?'✓ 비교 선택됨':'＋ 비교'}</button><button class="outline" data-explore="favorite" data-id="${esc(id)}" aria-pressed="${saved}">${saved?'♥ 찜함':'♡ 찜'}</button></div>`);
@@ -888,7 +892,8 @@ export function mountExplorer(root,{conditions,onEdit,onConditionsChange,onAnaly
     $('#result-count').textContent=source==='alert'?'알림에 담긴 매물을 불러오고 있어요.':'찜한 매물을 불러오고 있어요.';
     try {
       const specialIds=ids.filter(id=>id.startsWith('auction:')||id.startsWith('onbid:'));
-      const catalogIds=ids.filter(id=>!(id.startsWith('auction:')||id.startsWith('onbid:')));
+      const rentalIds=ids.filter(id=>id.startsWith('rental:'));
+      const catalogIds=ids.filter(id=>!(id.startsWith('auction:')||id.startsWith('onbid:')||id.startsWith('rental:')));
       const params=new URLSearchParams({ids:catalogIds.join(','),sort,limit:100});
       const catalogPromise=catalogIds.length
         ? apiFetch(`/api/catalog?${params}`,{signal:abort.signal}).then(async response=>{if(response.status===401)throw new Error('AUTH_REQUIRED');if(response.status===429){const d=await response.json().catch(()=>null);const err=new Error('RATE_LIMITED');err.userMessage=d?.message;throw err;}const data=await response.json();if(!response.ok||data.status!=='ready')throw new Error(data.reason||'unavailable');return data;})
@@ -905,9 +910,19 @@ export function mountExplorer(root,{conditions,onEdit,onConditionsChange,onAnaly
           const row=onbidToListing(data.item);return {key:row.id,pnu:row.pnu,representative:row,listings:[row]};
         } catch {return null;}
       }));
-      const [data,specialGroups]=await Promise.all([catalogPromise,specialPromise]);
+      const rentalPromise=Promise.all(rentalIds.map(async id=>{
+        try {
+          const sourceId=id.slice('rental:'.length);
+          const query=new URLSearchParams({q:sourceId,size:'1'});
+          const response=await apiFetch(`/api/rentals?${query}`,{signal:abort.signal});
+          const data=await response.json();if(data?.status!=='ready'||!Array.isArray(data.rows)||!data.rows.length)return null;
+          const match=data.rows.find(item=>String(item.source_id)===sourceId)||data.rows[0];
+          const row=rentToListing(match);return {key:row.id,pnu:row.pnu,representative:row,listings:[row]};
+        } catch {return null;}
+      }));
+      const [data,specialGroups,rentalGroups]=await Promise.all([catalogPromise,specialPromise,rentalPromise]);
       if(disposed||current!==version)return;
-      const groups=[...(data.groups||[]),...specialGroups.filter(Boolean)];
+      const groups=[...(data.groups||[]),...specialGroups.filter(Boolean),...rentalGroups.filter(Boolean)];
       const found=new Set(groups.map(group=>group.representative.id));
       result={status:'ready',groups,totalParcels:groups.length,totalListings:groups.length,hasMore:false,observedAt:data.observedAt||null,missingFavorites:ids.filter(id=>!found.has(id))};
       $('.explore-list').removeAttribute('aria-busy');drawCards();map.setGroups(result.groups,selected,fit);
@@ -1086,6 +1101,7 @@ export function mountExplorer(root,{conditions,onEdit,onConditionsChange,onAnaly
     $('#listing-detail').innerHTML=`<div class="detail-top"><button type="button" class="detail-back" data-explore="back-list">← 매물 목록</button><button class="detail-close" data-explore="close" aria-label="임대 매물 상세 닫기">×</button></div>
       <div class="detail-content"><p class="detail-location">${esc(rowTitle(row))}${originBadge}<em class="pick-badge detail-pick-badge rental-badge">임대</em></p><h2 tabindex="-1" id="detail-title">${monthTitle}</h2>
       <p class="detail-listing-number">매물번호 ${esc(row.sourceId||'')}</p>
+      <div class="detail-conversion"><button class="outline" data-explore="favorite" data-favorite-detail="true" data-id="${esc(row.id)}" aria-pressed="${Boolean(member.get('favorite',row.id))}">${member.get('favorite',row.id)?'♥ 찜함':'♡ 찜하기'}</button></div>
       ${areaUnitControls()}<div class="detail-areas">${facts}</div>
       <div id="land-area-comparison" aria-live="polite"></div>
       <div class="detail-street"><div class="street-inline" id="street-inline" aria-label="네이버 거리뷰"><span class="street-inline-state">거리뷰를 불러오고 있어요.</span></div><button type="button" class="street-expand" data-explore="street" aria-label="거리뷰 크게 보기" title="거리뷰 크게 보기">⛶</button></div>

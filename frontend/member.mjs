@@ -9,7 +9,7 @@ const themeMode=()=>{try{const saved=localStorage.getItem(THEME_KEY);return save
 const setTheme=mode=>{try{localStorage.setItem(THEME_KEY,mode);}catch{}document.documentElement.dataset.theme=mode;const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute('content',mode==='dark'?'#080F21':'#F7F8FA');window.dispatchEvent(new CustomEvent('teojabi-theme',{detail:mode}));};
 
 export const GUEST_FAVORITES_KEY='teojabi.guest-favorites.v1';
-const favoriteKey=/^(?:naver:\d{1,30}|naver-land:\d{1,30}|auction:[A-Za-z0-9]{4,40}|onbid:[A-Za-z0-9-]{4,30}(?:::[A-Za-z0-9-]{1,30})?)$/;
+const favoriteKey=/^(?:naver:\d{1,30}|naver-land:\d{1,30}|rental:\d{1,30}|auction:[A-Za-z0-9]{4,40}|onbid:[A-Za-z0-9-]{4,30}(?:::[A-Za-z0-9-]{1,30})?)$/;
 const validGuestFavorite=item=>item&&item.kind==='favorite'&&typeof item.key==='string'&&favoriteKey.test(item.key)&&item.payload?.id===item.key;
 export class MemberStore extends EventTarget {
   constructor(storage=globalThis.localStorage){super();this.items=[];this.user=null;this.status='idle';this.base='';this.storage=storage;}
@@ -93,10 +93,11 @@ export function previewMember(){
 let closeCurrent;
 const labels={favorite:'찜한 매물',condition:'관심 조건',analysis:'내 땅 검토',feedback:'매물 의견',alerts:'알림 설정',account:'계정 정보'};
 const itemLabels=['favorite','condition','analysis','feedback'];
-const SOURCE_LABEL={naver:'네이버 매물','naver-land':'네이버 매물',auction:'경매 물건',onbid:'공매 물건'};
+const SOURCE_LABEL={naver:'네이버 매물','naver-land':'네이버 매물',rental:'임대 매물',auction:'경매 물건',onbid:'공매 물건'};
 const DEAL_LABEL={whole:'건물',floor:'층',unit:'호실',land:'토지',vehicle:'차량'};
 const feedbackLabel={like:'좋아요',dislike:'아쉬워요',hide:'목록에서 숨김'};
 const moneyText=v=>Number(v)>0?`${(Number(v)/1e8).toLocaleString('ko-KR',{maximumFractionDigits:2})}억원`:'가격 미기재';
+const wonText=v=>{const n=Number(v);if(!Number.isFinite(n)||n<=0)return '—';if(n>=1e8)return moneyText(n);if(n>=1e4)return `${Math.floor(n/1e4).toLocaleString('ko-KR')}만원`;return `${n.toLocaleString('ko-KR')}원`;};
 const m2Text=v=>Number(v)>0?`${Number(v).toLocaleString('ko-KR',{maximumFractionDigits:1})}㎡`:'—';
 const sourceOf=key=>String(key||'').split(':')[0];
 // 찜한 경매·공매의 매각기일/입찰마감을 YYYY-MM-DD로 맞춘다.
@@ -144,9 +145,18 @@ const memberDetail=item=>{
       if(date)rows.push([source==='onbid'?'입찰마감':'매각기일',`${date} ${ddayText(date)}`.trim()]);
     }
     if(p.address)rows.push(['주소',p.address]);
-    rows.push(['가격',moneyText(p.priceWon)]);
-    if(p.areaM2)rows.push(['대지',m2Text(p.areaM2)]);
-    if(p.floorAreaM2)rows.push(['연면적',m2Text(p.floorAreaM2)]);
+    if(source==='rental'){
+      if(p.dealType)rows.push(['거래 유형',p.dealType]);
+      if(p.depositWon)rows.push(['보증금',wonText(p.depositWon)]);
+      if(p.monthlyRentWon)rows.push(['월세',wonText(p.monthlyRentWon)]);
+      if(p.managementFeeWon)rows.push(['관리비',wonText(p.managementFeeWon)]);
+      if(p.areaM2)rows.push(['전용/면적',m2Text(p.areaM2)]);
+      if(p.floorAreaM2)rows.push(['연면적',m2Text(p.floorAreaM2)]);
+    }else{
+      rows.push(['가격',moneyText(p.priceWon)]);
+      if(p.areaM2)rows.push(['대지',m2Text(p.areaM2)]);
+      if(p.floorAreaM2)rows.push(['연면적',m2Text(p.floorAreaM2)]);
+    }
     if(p.teojabiNo)rows.push(['매물번호',String(p.teojabiNo)]);
   } else if(item.kind==='condition'){
     rows=conditionRows(p);

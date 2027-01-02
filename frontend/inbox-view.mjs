@@ -8,6 +8,7 @@ export function sourceLabel(a) {
   if (a.type === 'notice') return '공지';
   const key = String(a.key || '');
   if (key.startsWith('naver:')) return '네이버';
+  if (key.startsWith('rental:')) return '임대';
   if (key.startsWith('disco:')) return '디스코';
   return '매물';
 }

@@ -647,6 +647,29 @@ export class AgentService {
             floorAreaM2: num(raw.floorAreaM2),
           }),
         });
+      } else if (id.startsWith('rental:') || id.startsWith('naver-rent:')) {
+        const numText = id.split(':').slice(1).join(':');
+        if (!/^\d{1,30}$/.test(numText)) throw new Error(`invalid rental id: ${id}`);
+        const internalKey = `rental:${numText}`;
+        const query = `naver_rent?${encodeURIComponent('매물번호')}=eq.${numText}&select=${encodeURIComponent('구,동,거래유형,보증금,월세,관리비,전용면적,연면적')}`;
+        const res = await fetch(`${this.supabaseUrl}/rest/v1/${query}&limit=1`, { headers: this.authHeaders() });
+        const rows = res.ok ? await res.json().catch(() => []) : [];
+        const raw = Array.isArray(rows) ? rows[0] : null;
+        if (!raw) throw new Error(`rental not found: ${id}`);
+        prepared.push({
+          internalKey,
+          payload: validateItem('favorite', internalKey, {
+            id: internalKey,
+            address: ['서울특별시', raw['구'], raw['동']].filter(Boolean).join(' '),
+            priceWon: num(raw['월세']) || num(raw['보증금']),
+            areaM2: num(raw['전용면적']) || num(raw['연면적']),
+            floorAreaM2: num(raw['연면적']),
+            dealType: raw['거래유형'],
+            depositWon: num(raw['보증금']),
+            monthlyRentWon: num(raw['월세']),
+            managementFeeWon: num(raw['관리비']),
+          }),
+        });
       } else if (id.startsWith('auction:')) {
         const docid = id.slice('auction:'.length);
         if (!/^[A-Za-z0-9_-]{4,40}$/.test(docid)) throw new Error(`invalid auction id: ${id}`);
@@ -913,11 +936,11 @@ export class AgentService {
       },
       {
         name: 'save_to_favorites',
-        description: '검색·조회한 매물·경매·공매를 로그인한 사용자의 사이트 "찜한 매물"에 저장한다. 가입 후 무료. listing_ids에는 앞 도구 응답의 id 값을 넣는다.',
+        description: '검색·조회한 매매·임대 매물과 경매·공매를 로그인한 사용자의 사이트 "찜한 매물"에 저장한다. 가입 후 무료. listing_ids에는 앞 도구 응답의 id 값을 넣는다.',
         inputSchema: {
           type: 'object',
           properties: {
-            listing_ids: { type: 'array', items: { type: 'string' }, description: '저장할 매물 ID 목록(최대 20개, 예: listing:123, auction:docid, onbid:key)' },
+            listing_ids: { type: 'array', items: { type: 'string' }, description: '저장할 매물 ID 목록(최대 20개, 예: listing:123, rental:123, auction:docid, onbid:key)' },
           },
           required: ['listing_ids'],
         },
