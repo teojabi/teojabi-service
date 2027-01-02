@@ -11,7 +11,6 @@ const DAILY_QUOTA=positiveInt('TEOJABI_PREMIUM_DAILY_QUOTA',3000);
 const TWO_HOUR_SUM_THRESHOLD=positiveInt('TEOJABI_TWO_HOUR_SUM_THRESHOLD',1000);
 const THREE_HOUR_SUM_THRESHOLD=positiveInt('TEOJABI_THREE_HOUR_SUM_THRESHOLD',1000);
 const CONSECUTIVE_BLOCK_MS=positiveInt('TEOJABI_CONSECUTIVE_BLOCK_MS',5*60*60*1000);
-const ASSISTANT_WEIGHT=positiveInt('TEOJABI_ASSISTANT_WEIGHT',20);
 const ENUM_WINDOW_MS=positiveInt('TEOJABI_PNU_ENUM_WINDOW_MS',10*60*1000);
 const ENUM_MAX=positiveInt('TEOJABI_PNU_ENUM_MAX',200);
 const ENUM_PER_MINUTE=positiveInt('TEOJABI_PNU_ENUM_PER_MINUTE',90);
@@ -28,7 +27,6 @@ function pruneOldest(map){
 }
 
 function requestWeight(path,url){
-  if(path==='/api/assistant')return ASSISTANT_WEIGHT;
   if(path==='/api/catalog'||path==='/api/recommendations'){
     const requested=Number(url.searchParams.get('limit')||5);
     if(Number.isFinite(requested)&&requested>0)return Math.max(1,Math.min(100,Math.ceil(requested/5)));

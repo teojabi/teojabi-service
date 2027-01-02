@@ -1,7 +1,6 @@
 import { apiFetch } from './api-client.mjs';
 import {resumeSignup} from './signup.mjs';
 import { member,openMember,openLogin,previewMember,promptEmailIfMissing } from './member.mjs';
-import { ASSISTANT_ROBOT } from './assistant-icon.mjs';
 import { createSiteDraft } from './site-inputs.mjs';
 import { DISTRICTS, toWon } from './policy.mjs';
 import { PURPOSES, purposeLabel, parseAreaRange, normalizeAuction } from './search-options.mjs';
@@ -151,13 +150,6 @@ window.addEventListener('teojabi-open-results',event=>{
   history.replaceState(null,'',location.pathname+'#search');
   render();
 });
-// AI 비서에서 찾은 조건을 '내 조건'으로 저장한다(계속 찾기·알림 대상).
-window.addEventListener('teojabi-save-condition',event=>{
-  const p=event.detail&&event.detail.payload;
-  if(!p||!Object.keys(p).length)return;
-  state.applied={...p,areaUnit:'m2',minArea:p.minAreaM2==null?'':String(p.minAreaM2),maxArea:p.maxAreaM2==null?'':String(p.maxAreaM2)};
-  rememberSearch(state.applied);
-});
 let enteredMember=null;
 let completedThisVisit=false;
 function rememberSearch(next){
@@ -204,29 +196,8 @@ updateMemberButton();
 scheduleNotificationBadge();
 member.refresh();
 resumeSignup(member);
-let assistantPayload=null,assistantOpenId=null;
-// AI 비서(약 41KB)는 홈 초기 로드에서 제외하고, 처음 열거나 물어볼 때 지연 로딩한다.
-let assistantControls=null,assistantModulePromise=null;
-function ensureAssistant(){
-  if(assistantControls)return Promise.resolve(assistantControls);
-  assistantModulePromise??=import('./assistant.mjs');
-  return assistantModulePromise.then(module=>{
-    assistantControls??=module.mountAssistant({onResults:(data,openId)=>{assistantPayload=data;assistantOpenId=openId||null;state.screen='results';history.replaceState(null,'',location.pathname+(openId?'#listing='+encodeURIComponent(openId):'#assistant'));render();},onAnalyze:listing=>{if(state.siteDraft?.listingId!==listing.id)state.siteDraft=createSiteDraft(listing);state.screen='analyze';history.replaceState(null,'',location.pathname);render();}});
-    return assistantControls;
-  });
-}
-window.addEventListener('teojabi-ask',event=>{const message=String(event.detail||'').trim();if(message)ensureAssistant().then(controls=>controls.ask(message));});
-// AI 비서 버튼은 홈에서는 숨기고, 건물 찾기·신축 검토·경매(결과) 화면에서는 항상 보이게 한다.
-// (홈 초기 로드는 가볍게 유지하려고 비서 모듈은 그 화면에 들어갈 때만 지연 로딩한다)
-function syncAssistant(){
-  const show=state.screen==='results'||state.screen==='analyze';
-  document.body.classList.toggle('assistant-off',!show);
-  if(show)ensureAssistant().catch(()=>{});
-  else assistantControls?.close?.();
-}
 function home() {
   return `<section class="home"><div class="intro"><div><span class="eyebrow">YOUR NEXT PLACE, TEOJABI · FOR HUMANS &amp; AI AGENTS</span><h1>사람과 AI가 같이 쓰는<br>서울 부동산 데이터</h1></div><div class="intro-brand"><span class="home-symbol" role="img" aria-label="터잡이 로고마크"></span><p class="lead">매물 검색부터 신축 검토, 경매 분석까지.<br>API 키 하나면 뮤즈·피클에 바로 붙습니다.</p></div></div>
-    <button type="button" class="assistant-banner" data-action="assistant" aria-label="AI 터잡이 비서 열기"><span class="assistant-banner-icon" aria-hidden="true">${ASSISTANT_ROBOT}</span><span class="assistant-banner-main"><span class="assistant-banner-text"><b>AI와 함께 맞춤 설정하고<br>매물을 찾아보세요.</b></span><span class="assistant-banner-cta">시작하기 <span class="circle">${arrow}</span></span></span><small class="assistant-banner-desc">"종로구 상업지역 100억 이하 도로 6m" 처럼 편하게 물어보세요.</small></button>
     <section class="activity-section" id="market-activity" aria-label="보유 자료 현황" aria-live="polite">${activity()}</section>
     <div class="entry-grid"><button class="entry entry-primary" data-action="find"><span class="entry-tag">FIND YOUR PROPERTY</span><h2>마음에 드는<br>매물을 찾고 싶어요.</h2><p>매매·임대 중 원하는 거래 유형과 조건을 알려주세요.<br>경매·공매 물건을 함께 찾아드립니다.</p><span class="entry-cta">매물 찾기 시작 <span class="circle">${arrow}</span></span>${buildingArt}</button>
     <button class="entry entry-secondary" data-action="analyze"><span class="entry-tag">UNDERSTAND YOUR PLACE</span><h2>건물과 토지를<br>살펴보고 싶어요.</h2><p>신축할 필지의 현황과 확인할 자료를 함께 봐요.<br>지구단위계획구역이면 기준 용적률·건폐율·높이 제한까지 함께 확인해요.</p><span class="entry-cta">신축 검토 시작 <span class="circle">${arrow}</span></span>${parcelArt}</button></div>
@@ -306,13 +277,12 @@ function render(focus = true) {
   const version=++renderVersion;
   disposeExplorer?.();disposeExplorer=null;
   document.body.classList.toggle('map-results-open',state.screen==='results');
-  syncAssistant();
   if(state.screen==='results') {
     app.innerHTML='<section class="screen-loading" aria-live="polite"><span></span><p>매물과 지도를 불러오고 있어요.</p></section>';
     loadExplorer().then(({mountExplorer})=>{
       if(version!==renderVersion||state.screen!=='results')return;
-      const assistant=assistantPayload,openId=assistantOpenId;assistantPayload=null;assistantOpenId=null;const picksOnly=Boolean(state.picksOnly);state.picksOnly=false;const restoreParcel=state.restoreParcel;state.restoreParcel=false;const initialIds=Array.isArray(state.alertIds)?state.alertIds:null;state.alertIds=null;const initialSource=location.hash==='#favorites'?'favorites':location.hash==='#auction'?'auction':(pendingInitialSource||undefined);pendingInitialSource=null;const initialHeading=(()=>{const k=pathKey();return k==='search'?(state.applied?.tradeType==='rent'?'서울 상업용 임대 매물을 찾아보세요':'서울 상업용 건물·토지 매매 매물을 찾아보세요'):k==='auction'?'신축을 검토할 만한 서울 경매 물건을 찾아보세요':k==='onbid'?'신축 가능성까지 검토한 서울 공매 물건을 찾아보세요':undefined;})();
-      disposeExplorer=mountExplorer(app,{conditions:state.applied,picksOnly,initialPane:state.pane,initialIds,assistant:assistant||undefined,initialSource,initialHeading,initialId:openId||new URLSearchParams(location.hash.slice(1)).get('listing'),initialParcel:restoreParcel?state.parcelSearch:null,onParcelChange:p=>{state.parcelSearch=p;},onAnalyze:listing=>{if(state.siteDraft?.listingId!==listing.id)state.siteDraft=createSiteDraft(listing);state.screen='analyze';history.pushState({screen:'analyze'},'','#analyze');render();},onConditionsChange:next=>{state.applied=next;if(!new URLSearchParams(location.hash.slice(1)).has('listing'))history.replaceState(null,'',location.pathname+'#search');return rememberSearch(next);},onEdit:()=>{
+      const picksOnly=Boolean(state.picksOnly);state.picksOnly=false;const restoreParcel=state.restoreParcel;state.restoreParcel=false;const initialIds=Array.isArray(state.alertIds)?state.alertIds:null;state.alertIds=null;const initialSource=location.hash==='#favorites'?'favorites':location.hash==='#auction'?'auction':(pendingInitialSource||undefined);pendingInitialSource=null;const initialHeading=(()=>{const k=pathKey();return k==='search'?(state.applied?.tradeType==='rent'?'서울 상업용 임대 매물을 찾아보세요':'서울 상업용 건물·토지 매매 매물을 찾아보세요'):k==='auction'?'신축을 검토할 만한 서울 경매 물건을 찾아보세요':k==='onbid'?'신축 가능성까지 검토한 서울 공매 물건을 찾아보세요':undefined;})();
+      disposeExplorer=mountExplorer(app,{conditions:state.applied,picksOnly,initialPane:state.pane,initialIds,initialSource,initialHeading,initialId:new URLSearchParams(location.hash.slice(1)).get('listing'),initialParcel:restoreParcel?state.parcelSearch:null,onParcelChange:p=>{state.parcelSearch=p;},onAnalyze:listing=>{if(state.siteDraft?.listingId!==listing.id)state.siteDraft=createSiteDraft(listing);state.screen='analyze';history.pushState({screen:'analyze'},'','#analyze');render();},onConditionsChange:next=>{state.applied=next;if(!new URLSearchParams(location.hash.slice(1)).has('listing'))history.replaceState(null,'',location.pathname+'#search');return rememberSearch(next);},onEdit:()=>{
         state.draft=appliedDraft();
         state.editing=Boolean(state.applied);state.screen='trade';render();
       }});
@@ -354,7 +324,6 @@ document.addEventListener('click', event => {
   const action = button.dataset.action;
   if (['home','find','analyze'].includes(action)) history.replaceState(null,'',location.pathname);
   if (action === 'login') {member.status==='ready'?openMember():openLogin();return;}
-  if (action === 'assistant') {ensureAssistant().then(controls=>controls.open());return;}
   if (action === 'preview-member') {previewMember();return;}
   if (action === 'saved') {openMember();return;}
   if (action === 'notifications') {openNotifications();return;}
@@ -502,7 +471,7 @@ function routeFromPath(){
 }
 function routeFromHash(){
   const h=location.hash;
-  if(new URLSearchParams(h.slice(1)).has('listing')||h==='#search'||h==='#favorites'||h==='#assistant'||h==='#auction'||h==='#redevelop'){if(state.screen==='analyze')state.restoreParcel=true;state.screen='results';render(false);return true;}
+  if(new URLSearchParams(h.slice(1)).has('listing')||h==='#search'||h==='#favorites'||h==='#auction'||h==='#redevelop'){if(state.screen==='analyze')state.restoreParcel=true;state.screen='results';render(false);return true;}
   if(h==='#analyze'){state.siteDraft??=createSiteDraft();state.screen='analyze';render(false);return true;}
   return false;
 }

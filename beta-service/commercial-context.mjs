@@ -6,11 +6,6 @@ const man = n => Number(n) > 0 ? `${Math.round(n / 10000).toLocaleString('ko-KR'
 const pct = v => Math.abs(v).toLocaleString('ko-KR', { maximumFractionDigits: 1 });
 const arrow = v => v > 0 ? '▲' : v < 0 ? '▼' : '–';
 
-// 상권 검색은 AI 비서에서만 제공한다. 카드 버튼은 비서에게 메시지를 보내는 이벤트를 띄운다.
-export function commercialAsk(message) {
-  window.dispatchEvent(new CustomEvent('teojabi-ask', { detail: String(message || '') }));
-}
-
 // 의존성 없는 가로 막대. value 는 최대값 대비 길이, display 는 오른쪽 라벨.
 function bars(items) {
   const max = Math.max(...items.map(i => Number(i.value) || 0), 1);
@@ -114,10 +109,9 @@ export function renderCommercial(data, { trend = 'half', nearby = true, collapsi
     ${salesTrend}
     ${popTrend}
     ${nearby && cmpBars.length ? `<p class="commercial-block-title">반경 안 상권 월 추정매출 · 상권별 합계</p>${bars(cmpBars)}` : ''}`;
-  const ask = `<button type="button" class="outline commercial-ask" data-commercial-ask="${esc(n.name)} 상권">이 상권에서 매물 찾기</button>`;
   const body = collapsible
-    ? `${summary}<details class="commercial-more"><summary>상권 자세히 보기</summary><div class="commercial-more-body">${details}</div></details>${ask}`
-    : `${summary}${details}${ask}`;
+    ? `${summary}<details class="commercial-more"><summary>상권 자세히 보기</summary><div class="commercial-more-body">${details}</div></details>`
+    : `${summary}${details}`;
   return `<div class="commercial-card">${body}</div>
   <p class="commercial-source">월 추정매출·유동인구는 상권 하나의 합계예요 · 서울시 상권분석서비스 · 기준 ${esc(data.basis?.quarter || '')} · 대표점 기준</p>`;
 }

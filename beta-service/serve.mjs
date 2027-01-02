@@ -12,8 +12,6 @@ import { browseCatalog, suggestCatalogChanges, validParcelGeometry, DOCUMENT_LIN
 import { buildRiskReview, buildBuildingRecords, buildParcelContext } from './risk-policy.mjs';
 import { normalizeSiteParcels } from './site-policy.mjs';
 import { normalizeLandRecord } from './land-policy.mjs';
-import { parseAssistant, buildResult, buildAuctionResult, buildCombinedResult, hasMeaningfulFilters } from './assistant-parse.mjs';
-import { runAssistant } from './assistant-api.mjs';
 import { selectedCatalog, validListingId } from './selected-catalog.mjs';
 import { DISTRICTS } from './policy.mjs';
 import { serviceConfig, allowedOrigin, allowedReferer, authorizeCuration, authorizeUser } from './server-access.mjs';
@@ -96,7 +94,7 @@ setInterval(()=>{
 const PREMIUM_PREFIXES=['/api/catalog','/api/recommendations','/api/listings/','/api/site-parcels',
   '/api/parcel-context/','/api/parcel-documents/','/api/commercial','/api/surrounding',
   '/api/redevelop-','/api/land-use/','/api/risk/','/api/site-context/','/api/building-records/',
-  '/api/land-record/','/api/nearby-transactions/','/api/assistant'];
+  '/api/land-record/','/api/nearby-transactions/'];
 const isPremiumPath=path=>PREMIUM_PREFIXES.some(prefix=>path===prefix||path.startsWith(prefix));
 async function ensurePremiumAccess(request,response,path){
   const access=await authorizeUser(request,service);
@@ -142,7 +140,6 @@ const files = new Map([
   ['/runtime-config.mjs',['runtime-config.mjs','text/javascript']],
   ['/record-fields.mjs',['record-fields.mjs','text/javascript']],
   ['/mobile-preview.html',['mobile-preview.html','text/html']],
-  ['/assistant-icon.mjs',['assistant-icon.mjs','text/javascript']],
   ['/', ['index.html','text/html']], ['/index.html',['index.html','text/html']],
   ...['terms','privacy','paid-service','refund','business-info'].map(name=>[`/${name}.html`,[`${name}.html`,'text/html']]),
   ['/policy-pages.css',['policy-pages.css','text/css']],
@@ -151,7 +148,6 @@ const files = new Map([
   ['/assets/logo.png',['assets/logo.png','image/png']],['/assets/favicon.ico',['assets/favicon.ico','image/x-icon']],
   ['/assets/symbol.webp',['assets/symbol.webp','image/webp']],
   ['/compare.mjs',['compare.mjs','text/javascript']], ['/member.mjs',['member.mjs','text/javascript']],
-  ['/assistant.mjs',['assistant.mjs','text/javascript']],
   ['/policy.mjs',['policy.mjs','text/javascript']], ['/설계기준_v1.md',['설계기준_v1.md','text/plain']],
   ['/map-controller.mjs',['map-controller.mjs','text/javascript']],
   ['/explore.mjs',['explore.mjs','text/javascript']],
@@ -227,18 +223,7 @@ async function onbidRead(operation,value) {
     [join(root,'onbid_reader.py'),operation,...(value?[value]:[])],{windowsHide:true,timeout:25000,maxBuffer:32*1024*1024,encoding:'utf8'});
   return JSON.parse(stdout);
 }
-// 같은 조건의 비서 검색은 60초간 결과를 재사용한다(반복 질의 응답 단축).
-const assistantSearchCache=new Map();
-async function runAssistantCached(filters){
-  const key=JSON.stringify(filters||{});
-  const hit=assistantSearchCache.get(key);
-  if(hit&&Date.now()-hit.at<60000)return hit.value;
-  const value=await runAssistant(root,filters);
-  if(assistantSearchCache.size>=200)assistantSearchCache.delete(assistantSearchCache.keys().next().value);
-  assistantSearchCache.set(key,{at:Date.now(),value});
-  return value;
-}
-// 비서가 찾은 일반 네이버 매물은 선별 카탈로그에 없다. DB에서 같은 id로 다시 구성해 상세·대장 조회에 쓴다.
+// 선별 카탈로그에 없는 매물 DB에서 같은 id로 다시 구성해 상세·대장 조회에 쓴다.
 async function naverListing(sourceId) {
   if(!/^\d{1,30}$/.test(String(sourceId||'')))return null;
   try {
@@ -422,79 +407,6 @@ createServer(async (request, response) => {
     } catch {
       send(response,request,{status:'error',message:'공공데이터 갱신 상태를 불러오지 못했습니다.'},503);
     }
-    return;
-  }
-  if (request.url?.split('?')[0]==='/api/assistant') {
-    if(!await ensurePremiumAccess(request,response,'/api/assistant'))return;
-    if(request.method!=='POST'){send(response,request,{status:'invalid'},405);return;}
-    let body;
-    try{body=await readReviewBody(request);}catch{send(response,request,{status:'invalid'},400);return;}
-    const message=String(body?.message||'').slice(0,500);
-    const condition=body?.condition&&typeof body.condition==='object'?body.condition:null;
-    const edited=body?.filters&&typeof body.filters==='object'?body.filters:null;
-    const history=Array.isArray(body?.history)?body.history.slice(-8).filter(h=>h&&typeof h==='object'):[];
-    try {
-      const parsed=await parseAssistant(message,condition,process.env.GEMINI_API_KEY,edited,history);
-      if(!hasMeaningfulFilters(parsed.filters)){
-        send(response,request,{status:'ready',
-          reply:parsed.reply || (parsed.unsupported?`죄송해요, ${parsed.unsupported} 정보는 아직 확인할 수 없어요. 예) "종로구 상업지역 100억 이하 도로 6m"처럼 알려주세요.`:'조건을 이해하지 못했어요. 예) "마포구 30억 이하 건물", "홍대입구역 도보 3분"처럼 알려주세요.'),
-          filters:parsed.filters,chips:[],total:0,groups:[],originTotals:{premium:0,registered:0,disco:0,naver:0},station:null,districts:[],suggestions:[],relaxations:[],unsupported:parsed.unsupported||null,searchedAt:null});
-        return;
-      }
-      // 상권 조건이 있으면 지역 조건을 상권으로 대체한다(그 상권 반경의 매물만).
-      if(parsed.filters && (parsed.filters.commercialCode||parsed.filters.commercialName||(parsed.filters.commercialType||[]).length)){
-        delete parsed.filters.districts; delete parsed.filters.neighborhood; delete parsed.filters.stationName;
-        if(!parsed.filters.commercialRadiusM) parsed.filters.commercialRadiusM=500;
-      }
-      // 경매·공매 조건 처리: 사용자가 '경매'를 직접 물으면 경매만, 저장 조건처럼 자동 포함이면 매물과 함께 보여준다.
-      if(parsed.filters.auction?.enabled){
-        try {
-          const a=parsed.filters.auction,source=a.source||'court';
-          const wantCourt=source==='court'||source==='both',wantOnbid=source==='onbid'||source==='both';
-          const auctionOnly=/경매|공매|법원|온비드/.test(message);
-          const listingFilters={...parsed.filters};delete listingFilters.auction;
-          const dongs=[...(parsed.filters.neighborhoods||[]),...(parsed.filters.neighborhood?[parsed.filters.neighborhood]:[])];
-          const listingPromise=(!auctionOnly&&hasMeaningfulFilters(listingFilters))?runAssistantCached(listingFilters).catch(()=>null):Promise.resolve(null);
-          const courtPromise=wantCourt
-            ?auctionRead('list',JSON.stringify({gu:parsed.filters.districts||[],dong:dongs,kind:parsed.filters.kind||'',usage:a.usages||[],
-              zone:parsed.filters.zones||[],dealTypes:'whole,land',excludeEducation:parsed.filters.excludeEducation?1:'',excludeHeritage:parsed.filters.excludeHeritage?1:'',
-              minArea:parsed.filters.minAreaM2||'',maxArea:parsed.filters.maxAreaM2||'',
-              q:parsed.filters.q||'',maxPrice:a.maxPriceWon||'',maxBidRate:a.maxBidRate||'',maxFail:a.failMax||'',dealType:a.dealType||'',saleKind:a.saleKind||'',sort:'sale',size:60})).catch(()=>null)
-            :Promise.resolve(null);
-          const onbidPromise=wantOnbid
-            ?onbidRead('list',JSON.stringify({gu:parsed.filters.districts||[],dong:dongs,usage:a.usages||[],
-              zone:parsed.filters.zones||[],dealTypes:'whole,land',excludeEducation:parsed.filters.excludeEducation?1:'',excludeHeritage:parsed.filters.excludeHeritage?1:'',
-              q:parsed.filters.q||'',maxPrice:a.maxPriceWon||'',dealType:a.dealType||'',sort:'bid',size:60,
-              minArea:parsed.filters.minAreaM2||'',maxArea:parsed.filters.maxAreaM2||''})).catch(()=>null)
-            :Promise.resolve(null);
-          const [listingSearch,auctionData,onbidData]=await Promise.all([listingPromise,courtPromise,onbidPromise]);
-          send(response,request,buildCombinedResult(parsed.filters,listingSearch,auctionData,onbidData));
-        } catch {
-          send(response,request,{status:'ready',reply:'경매·공매 자료를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.',
-            filters:parsed.filters,chips:[],total:0,groups:[],originTotals:{premium:0,registered:0,disco:0,naver:0,auction:0,onbid:0},station:null,districts:[],suggestions:[],relaxations:[],unsupported:null,searchedAt:null});
-        }
-        return;
-      }
-      // 저장·말한 구역 조건(관광숙박특화구역 우선, 교육보호구역·문화재보존구역 제외)은
-      // assistant.py가 그대로 판정하므로 걷어내지 않고 함께 넘긴다.
-      let search;
-      try { search=await runAssistantCached(parsed.filters); }
-      catch {
-        send(response,request,{status:'ready',
-          reply:'조건이 복잡해 지금은 결과를 가져오지 못했어요. 잠시 후 다시 시도하거나 조건을 조금 바꿔 주세요.',
-          filters:parsed.filters,chips:[],total:0,groups:[],originTotals:{premium:0,registered:0,disco:0,naver:0},station:null,districts:[],suggestions:[],relaxations:[],unsupported:null,searchedAt:null});
-        return;
-      }
-      if (search.stationMissing){
-        send(response,request,{status:'ready',
-          reply:`"${search.stationMissing}" 역을 찾지 못했어요. 역 이름을 정확히 알려주세요. 예) "홍대입구역 300m 이내"`,
-          filters:parsed.filters,chips:[],total:0,groups:[],originTotals:{premium:0,registered:0,disco:0,naver:0},station:null,districts:[],suggestions:[],relaxations:[],unsupported:null,searchedAt:null});
-        return;
-      }
-      const result=buildResult(parsed.filters,search,parsed.unsupported);
-      if(parsed.source==='spoken'&&parsed.conflicts?.length)result.conditionNote='저장하신 조건과 다른 부분이 있어 말씀하신 조건으로 찾았어요.';
-      send(response,request,result);
-    } catch {send(response,request,{status:'error'},503);}
     return;
   }
   if (!['GET','HEAD'].includes(request.method)) { response.writeHead(405).end(); return; }

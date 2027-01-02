@@ -1,7 +1,6 @@
 import { apiFetch } from './api-client.mjs';
 import {resumeSignup} from './signup.mjs';
 import { member,openMember,openLogin,previewMember } from './member.mjs';
-import { ASSISTANT_ROBOT } from './assistant-icon.mjs';
 import { createSiteDraft } from './site-inputs.mjs';
 import { DISTRICTS, toWon } from './policy.mjs';
 import { PURPOSES, purposeLabel, parseAreaRange, normalizeAuction } from './search-options.mjs';
@@ -148,29 +147,8 @@ member.addEventListener('change',()=>{
 updateMemberButton();
 member.refresh();
 resumeSignup(member);
-let assistantPayload=null,assistantOpenId=null;
-// AI 비서(약 41KB)는 홈 초기 로드에서 제외하고, 처음 열거나 물어볼 때 지연 로딩한다.
-let assistantControls=null,assistantModulePromise=null;
-function ensureAssistant(){
-  if(assistantControls)return Promise.resolve(assistantControls);
-  assistantModulePromise??=import('./assistant.mjs');
-  return assistantModulePromise.then(module=>{
-    assistantControls??=module.mountAssistant({onResults:(data,openId)=>{assistantPayload=data;assistantOpenId=openId||null;state.screen='results';history.replaceState(null,'',location.pathname+(openId?'#listing='+encodeURIComponent(openId):'#assistant'));render();},onAnalyze:listing=>{if(state.siteDraft?.listingId!==listing.id)state.siteDraft=createSiteDraft(listing);state.screen='analyze';history.replaceState(null,'',location.pathname);render();}});
-    return assistantControls;
-  });
-}
-window.addEventListener('teojabi-ask',event=>{const message=String(event.detail||'').trim();if(message)ensureAssistant().then(controls=>controls.ask(message));});
-// AI 비서 버튼은 홈에서는 숨기고, 건물 찾기·신축 검토·경매(결과) 화면에서는 항상 보이게 한다.
-// (홈 초기 로드는 가볍게 유지하려고 비서 모듈은 그 화면에 들어갈 때만 지연 로딩한다)
-function syncAssistant(){
-  const show=state.screen==='results'||state.screen==='analyze';
-  document.body.classList.toggle('assistant-off',!show);
-  if(show)ensureAssistant().catch(()=>{});
-  else assistantControls?.close?.();
-}
 function home() {
   return `<section class="home"><div class="intro"><div><span class="eyebrow">YOUR NEXT PLACE, TEOJABI</span><h1>미래의 건물,<br>찾는 기준부터.</h1></div><div class="intro-brand"><span class="home-symbol" role="img" aria-label="터잡이 로고마크"></span><p class="lead">원하는 공간을 찾는 일도,<br> 내 공간을 다시 바라보는 일도.<br> 터잡이에서 차근차근 시작하세요.</p></div></div>
-    <button type="button" class="assistant-banner" data-action="assistant" aria-label="AI 터잡이 비서 열기"><span class="assistant-banner-icon" aria-hidden="true">${ASSISTANT_ROBOT}</span><span class="assistant-banner-main"><span class="assistant-banner-text"><b>AI와 함께 맞춤 설정하고<br>매물을 찾아보세요.</b></span><span class="assistant-banner-cta">시작하기 <span class="circle">${arrow}</span></span></span><small class="assistant-banner-desc">"종로구 상업지역 100억 이하 도로 6m" 처럼 편하게 물어보세요.</small></button>
     <section class="activity-section" id="market-activity" aria-label="보유 자료 현황" aria-live="polite">${activity()}</section>
     <div class="entry-grid"><button class="entry entry-primary" data-action="find"><span class="entry-tag">FIND YOUR BUILDING</span><h2>마음에 드는<br>건물을 찾고 싶어요.</h2><p>목적과 예산, 원하는 지역부터 알려주세요.</p><span class="entry-cta">건물 찾기 시작 <span class="circle">${arrow}</span></span>${buildingArt}</button>
     <button class="entry entry-secondary" data-action="analyze"><span class="entry-tag">UNDERSTAND YOUR PLACE</span><h2>건물과 토지를<br>살펴보고 싶어요.</h2><p>신축할 필지의 현황과 확인할 자료를 함께 봐요.</p><span class="entry-cta">신축 검토 시작 <span class="circle">${arrow}</span></span>${parcelArt}</button></div>
@@ -205,13 +183,12 @@ function render(focus = true) {
   const version=++renderVersion;
   disposeExplorer?.();disposeExplorer=null;
   document.body.classList.toggle('map-results-open',state.screen==='results');
-  syncAssistant();
   if(state.screen==='results') {
     app.innerHTML='<section class="screen-loading" aria-live="polite"><span></span><p>매물과 지도를 불러오고 있어요.</p></section>';
     loadExplorer().then(({mountExplorer})=>{
       if(version!==renderVersion||state.screen!=='results')return;
-      const assistant=assistantPayload,openId=assistantOpenId;assistantPayload=null;assistantOpenId=null;const picksOnly=Boolean(state.picksOnly);state.picksOnly=false;
-      disposeExplorer=mountExplorer(app,{conditions:state.applied,picksOnly,assistant:assistant||undefined,initialSource:location.hash==='#favorites'?'favorites':location.hash==='#auction'?'auction':undefined,initialId:openId||new URLSearchParams(location.hash.slice(1)).get('listing'),onAnalyze:listing=>{if(state.siteDraft?.listingId!==listing.id)state.siteDraft=createSiteDraft(listing);state.screen='analyze';history.replaceState(null,'',location.pathname);render();},onConditionsChange:next=>{state.applied=next;if(!new URLSearchParams(location.hash.slice(1)).has('listing'))history.replaceState(null,'',location.pathname+'#search');return rememberSearch(next);},onEdit:()=>{
+      const picksOnly=Boolean(state.picksOnly);state.picksOnly=false;
+      disposeExplorer=mountExplorer(app,{conditions:state.applied,picksOnly,initialSource:location.hash==='#favorites'?'favorites':location.hash==='#auction'?'auction':undefined,initialId:new URLSearchParams(location.hash.slice(1)).get('listing'),onAnalyze:listing=>{if(state.siteDraft?.listingId!==listing.id)state.siteDraft=createSiteDraft(listing);state.screen='analyze';history.replaceState(null,'',location.pathname);render();},onConditionsChange:next=>{state.applied=next;if(!new URLSearchParams(location.hash.slice(1)).has('listing'))history.replaceState(null,'',location.pathname+'#search');return rememberSearch(next);},onEdit:()=>{
         state.draft=appliedDraft();
         state.editing=Boolean(state.applied);state.screen='purpose';render();
       }});
@@ -254,7 +231,6 @@ document.addEventListener('click', event => {
   if (['home','find','analyze','faq'].includes(action)) history.replaceState(null,'',location.pathname);
   if (action === 'faq') { state.screen='home'; render(false); app.querySelector('#faq-title').focus({preventScroll:true}); app.querySelector('#service-faq').scrollIntoView({behavior:'smooth'}); return; }
   if (action === 'login') {member.status==='ready'?openMember():openLogin();return;}
-  if (action === 'assistant') {ensureAssistant().then(controls=>controls.open());return;}
   if (action === 'preview-member') {previewMember();return;}
   if (action === 'saved') {openMember();return;}
   if (action === 'home') { state.screen = 'home'; state.editing = false; }
@@ -355,7 +331,7 @@ app.addEventListener('keydown', event => {
 render(false);
 // 지역 단계에서 바로 쓸 수 있도록 구·동 목록을 미리 받아둔다.
 ensureNeighborhoods();
-if(new URLSearchParams(location.hash.slice(1)).has('listing')||location.hash==='#search'||location.hash==='#favorites'||location.hash==='#assistant'||location.hash==='#auction') {state.screen='results';render(false);}
+if(new URLSearchParams(location.hash.slice(1)).has('listing')||location.hash==='#search'||location.hash==='#favorites'||location.hash==='#auction') {state.screen='results';render(false);}
 else if(location.hash==='#analyze'){state.screen='analyze';render(false);}
 // 상단 '경매' 링크는 같은 페이지에서 해시만 바뀌므로 hashchange로도 결과 화면을 연다.
 window.addEventListener('hashchange',()=>{if(location.hash==='#auction'&&state.screen!=='results'){state.screen='results';render(false);}});

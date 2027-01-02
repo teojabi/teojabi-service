@@ -3,7 +3,7 @@ import { ListingMap, openStreetView, mountStreetPreview } from './map-controller
 import { mountInlineContext } from './inline-context.mjs';
 import { mountBuildingRecords } from './building-records.mjs';
 import { mountLandRecords } from './land-records.mjs';
-import { mountCommercial, renderCommercial, commercialAsk } from './commercial-context.mjs';
+import { mountCommercial, renderCommercial } from './commercial-context.mjs';
 import { mountSurrounding } from './surrounding-context.mjs';
 import { mountLandUse } from './landuse-context.mjs';
 import { PURPOSES } from './search-options.mjs';
@@ -1449,8 +1449,6 @@ export function mountExplorer(root,{conditions,onEdit,onConditionsChange,onAnaly
     if(event.target.closest('[data-commercial-close]')){$('#commercial-popup').hidden=true;return;}
     if(event.target.closest('[data-redevelop-close]')){$('#redevelop-popup').hidden=true;return;}
     if(event.target.closest('[data-redevelop-legend-close]')){$('#redevelop-legend').hidden=true;return;}
-    const commercialAskButton=event.target.closest('[data-commercial-ask]');
-    if(commercialAskButton){commercialAsk(commercialAskButton.dataset.commercialAsk);return;}
     const button=event.target.closest('[data-explore]');if(!button||button.disabled)return;
     switch(button.dataset.explore) {
       case 'analysis-image':showAnalysisImage(button.dataset.src||'',button.dataset.label||'');break;

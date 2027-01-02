@@ -10,7 +10,7 @@ function edgeBase(path) {
   if (clean.startsWith('/api/parcels/') || CORE_PATHS.includes(clean)) return CORE_API_BASE;
   return '';
 }
-const PREMIUM_PATHS = ['/api/catalog','/api/recommendations','/api/listings/','/api/site-parcels','/api/parcel-context/','/api/parcel-documents/','/api/commercial','/api/surrounding','/api/redevelop-','/api/land-use/','/api/risk/','/api/site-context/','/api/building-records/','/api/land-record/','/api/nearby-transactions/','/api/assistant'];
+const PREMIUM_PATHS = ['/api/catalog','/api/recommendations','/api/listings/','/api/site-parcels','/api/parcel-context/','/api/parcel-documents/','/api/commercial','/api/surrounding','/api/redevelop-','/api/land-use/','/api/risk/','/api/site-context/','/api/building-records/','/api/land-record/','/api/nearby-transactions/'];
 export function apiPathRequiresAuth(path) {
   let clean=String(path||'').split('?')[0];
   try { if(/^https?:/i.test(clean)) clean=new URL(clean).pathname; } catch { return false; }

@@ -60,7 +60,7 @@
 ## 프리미엄 데이터 접근 통제
 
 - 아래 경로는 **로그인 필수**다. (`beta-service/server-access.mjs`의 `authorizeUser`)
-  - `/api/catalog`, `/api/recommendations`, `/api/assistant`, `/api/listings/*`
+  - `/api/catalog`, `/api/recommendations`, `/api/listings/*`
   - `/api/site-parcels`, `/api/parcel-context/*`, `/api/parcel-documents/*`
   - `/api/risk/*`, `/api/site-context/*`, `/api/building-records/*`, `/api/land-record/*`
   - `/api/nearby-transactions/*`, `/api/commercial*`, `/api/surrounding`, `/api/redevelop-*`, `/api/land-use/*`
@@ -74,7 +74,6 @@
   - **2시간 연속 누적** `TEOJABI_TWO_HOUR_SUM_THRESHOLD=1000` units 이상이면 차단한다. (예: 500 + 500)
   - **3시간 연속 누적** `TEOJABI_THREE_HOUR_SUM_THRESHOLD=1000` units 이상이면 차단한다. (예: 400 + 400 + 200)
   - 차단 시간은 `TEOJABI_CONSECUTIVE_BLOCK_MS=18000000`(5시간)이다.
-  - 어시스턴트 요청은 `TEOJABI_ASSISTANT_WEIGHT=20`으로 계산한다. (시간당 30회)
   - 카탈로그 요청은 `limit/5` 가중치(최대 100)를 적용해 `limit=500` 대량 덤프를 강하게 제한한다.
   - 카탈로그 상한은 일반 사용자 **100**, ADMIN **500**이다. ADMIN은 큐레이션을 위해 쿼터·열거 차단에서 제외한다.
 - **PNU/매물 열거 탐지**: 같은 사용자가 10분 안에 서로 다른 필지·매물을 비정상적으로 많이 조회하면 30분 차단한다.
