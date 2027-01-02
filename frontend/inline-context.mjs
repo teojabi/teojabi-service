@@ -210,8 +210,10 @@ export function mountInlineContext(host,listing,onData) {
     if(busy)return;busy=true;host.setAttribute('aria-busy','true');host.innerHTML='<p class="case-note">이 필지의 구역과 도로를 확인하고 있어요.</p>';
     try {
       let data=null;
-      const contextResponse=await apiFetch(`/api/site-context/${encodeURIComponent(listing.id)}`,{signal:abort.signal});
-      if(contextResponse.ok){const parsed=await contextResponse.json();if(['ready','partial'].includes(parsed.status))data=parsed;}
+      if(listing.cohort!=='rental'){
+        const contextResponse=await apiFetch(`/api/site-context/${encodeURIComponent(listing.id)}`,{signal:abort.signal});
+        if(contextResponse.ok){const parsed=await contextResponse.json();if(['ready','partial'].includes(parsed.status))data=parsed;}
+      }
       // 디스코 등 카탈로그에 없는 매물은 필지 컨텍스트로 폴백한다.
       if(!data && listing.pnu && /^11\d{17}$/.test(String(listing.pnu))){
         const parcelResponse=await apiFetch(`/api/parcel-context/${encodeURIComponent(listing.pnu)}`,{signal:abort.signal});

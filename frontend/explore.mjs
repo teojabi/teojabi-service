@@ -32,7 +32,7 @@ const rentToListing=row=>{
   const lat=num(row.lat),lng=num(row.lng);
   const dealType=row.deal_type==='전세'?'전세':'월세';
   const depositWon=num(row.deposit_won)||0,monthlyRentWon=num(row.monthly_rent_won)||0,managementFeeWon=num(row.management_fee_won)||0;
-  return {id,source:'rental',sourceId:String(row.source_id||''),cohort:'rental',
+  return {id,source:'rental',origin:'naver',sourceId:String(row.source_id||''),cohort:'rental',
     district:row.district||'',neighborhood:row.neighborhood||'',address:row.address||'',
     description:row.description||'',floorInfo:row.floor_info||'',pnu:/^\d{19}$/.test(String(row.pnu||''))?row.pnu:null,
     position:lat!=null&&lng!=null?{lat,lng}:null,
@@ -1078,18 +1078,29 @@ export function mountExplorer(root,{conditions,onEdit,onConditionsChange,onAnaly
   }
   function renderRentDetail(row) {
     const r=row.rental||{};
+    const originBadge='<em class="pick-badge detail-pick-badge origin-naver">네이버 매물</em>';
+    const naverUrl=/^\d+$/.test(String(row.sourceId||''))?`https://fin.land.naver.com/articles/${row.sourceId}`:'';
     const monthTitle=r.dealType==='월세'?`보증금 ${esc(r.depositDisplay||rentMoney(r.depositWon))} / 월세 ${esc(r.monthlyRentDisplay||rentMoney(r.monthlyRentWon))}`:`전세 ${esc(r.depositDisplay||rentMoney(r.depositWon))}`;
     const fact=(label,value)=>`<div><span>${label}</span><strong class="detail-text">${value}</strong></div>`;
     const facts=[fact('보증금',esc(r.depositDisplay||rentMoney(r.depositWon,'없음'))),r.dealType==='월세'?fact('월세',esc(r.monthlyRentDisplay||rentMoney(r.monthlyRentWon,'없음'))):'',fact('관리비',esc(r.managementFeeDisplay||rentMoney(r.managementFeeWon,'정보 없음'))),fact('전용면적',area(r.exclusiveAreaM2)),fact('연면적',area(r.floorAreaM2)),fact('대지면적',area(r.landAreaM2))].join('');
     $('#listing-detail').innerHTML=`<div class="detail-top"><button type="button" class="detail-back" data-explore="back-list">← 매물 목록</button><button class="detail-close" data-explore="close" aria-label="임대 매물 상세 닫기">×</button></div>
-      <div class="detail-content"><p class="detail-location">${esc(rowTitle(row))}<em class="pick-badge detail-pick-badge rental-badge">임대</em></p><h2 tabindex="-1" id="detail-title">${monthTitle}</h2>
+      <div class="detail-content"><p class="detail-location">${esc(rowTitle(row))}${originBadge}<em class="pick-badge detail-pick-badge rental-badge">임대</em></p><h2 tabindex="-1" id="detail-title">${monthTitle}</h2>
       <p class="detail-listing-number">매물번호 ${esc(row.sourceId||'')}</p>
-      <div class="detail-areas">${facts}</div>
-      <nav class="detail-shortcuts" aria-label="상세 내용 이동"><button data-explore="section" data-section="property-rental">임대 조건</button><button data-explore="section" data-section="property-description">매물 설명</button><button data-explore="section" data-section="property-parcel">위치</button></nav>
-      <section class="detail-section" id="property-rental"><h3>임대 조건</h3><dl class="auction-facts"><dt>거래 유형</dt><dd>${esc(r.dealType)}</dd><dt>보증금</dt><dd>${esc(r.depositDisplay||rentMoney(r.depositWon,'없음'))}</dd>${r.dealType==='월세'?`<dt>월세</dt><dd>${esc(r.monthlyRentDisplay||rentMoney(r.monthlyRentWon,'없음'))}</dd>`:''}<dt>관리비</dt><dd>${esc(r.managementFeeDisplay||rentMoney(r.managementFeeWon,'정보 없음'))}</dd><dt>층</dt><dd>${esc(normalizeFloorScale(row.floorInfo)||'—')}</dd></dl><p class="case-note">외부 수집 임대 매물 정보이며, 실제 계약 조건은 원문과 현장에서 확인해야 합니다.</p></section>
-      <section class="detail-section" id="property-description"><h3>매물 설명</h3>${row.description?`<p class="listing-description">${esc(row.description)}</p>`:'<p class="listing-description">등록된 설명이 없습니다.</p>'}</section>
-      <section class="detail-section" id="property-parcel"><h3>위치</h3><p>${esc(row.address||rowTitle(row))}</p><p class="case-note">주소는 동 단위이며 위치는 추정 좌표입니다. 계약 전 공식 자료와 현장 확인이 필요합니다.</p></section>
-      <p class="detail-bottom-note">임대 매물은 외부 수집 정보로 실제 거래 전 공식 등기·현장 확인이 필요합니다.</p></div>`;
+      ${areaUnitControls()}<div class="detail-areas">${facts}</div>
+      <div id="land-area-comparison" aria-live="polite"></div>
+      <div class="detail-street"><div class="street-inline" id="street-inline" aria-label="네이버 거리뷰"><span class="street-inline-state">거리뷰를 불러오고 있어요.</span></div><button type="button" class="street-expand" data-explore="street" aria-label="거리뷰 크게 보기" title="거리뷰 크게 보기">⛶</button></div>
+      <nav class="detail-shortcuts" aria-label="상세 내용 이동"><button data-explore="section" data-section="property-rental">임대 조건</button><button data-explore="section" data-section="property-description">매물 설명</button><button data-explore="section" data-section="property-parcel">필지 위치</button><button data-explore="section" data-section="property-commercial">상권</button><button data-explore="section" data-section="property-surrounding">주변 사업</button><button data-explore="section" data-section="property-documents">서류 확인</button><button data-explore="section" data-section="property-context">주변 조건</button><button data-explore="section" data-section="property-transactions">주변 실거래</button></nav>
+      <section class="detail-section" id="property-rental"><h3>임대 조건</h3><dl class="auction-facts"><dt>거래 유형</dt><dd>${esc(r.dealType)}</dd><dt>보증금</dt><dd>${esc(r.depositDisplay||rentMoney(r.depositWon,'없음'))}</dd>${r.dealType==='월세'?`<dt>월세</dt><dd>${esc(r.monthlyRentDisplay||rentMoney(r.monthlyRentWon,'없음'))}</dd>`:''}<dt>관리비</dt><dd>${esc(r.managementFeeDisplay||rentMoney(r.managementFeeWon,'정보 없음'))}</dd><dt>층</dt><dd>${esc(normalizeFloorScale(row.floorInfo)||'—')}</dd><dt>전용면적</dt><dd>${area(r.exclusiveAreaM2)}</dd><dt>연면적</dt><dd>${area(r.floorAreaM2)}</dd><dt>대지면적</dt><dd>${area(r.landAreaM2)}</dd></dl><p class="case-note">외부 수집 임대 매물 정보이며, 실제 계약 조건은 원문과 현장에서 확인해야 합니다.</p></section>
+      <section class="detail-section" id="property-description"><h3>매물 설명</h3>${row.description?`<p class="listing-description">${esc(row.description)}</p>`:'<p class="listing-description">등록된 설명이 없습니다.</p>'}${originBadge?`<p class="case-note">네이버에서 찾은 매물이에요. 자세한 조건은 원문에서 확인하세요.</p>${naverUrl?`<div class="detail-links"><a class="outline" href="${naverUrl}" target="_blank" rel="noopener noreferrer">네이버에서 보기 ↗</a></div>`:''}`:''}</section>
+      <section class="detail-section" id="property-parcel"><h3>필지 위치</h3><p>${esc(row.parcelAddress?`${row.parcelAddress} (추정)`:(row.address||rowTitle(row)))}</p><p class="case-note">주소는 동 단위이며 위치는 추정 좌표입니다. 계약 전 공식 자료와 현장 확인이 필요합니다.</p></section>
+      <section class="detail-section" id="property-zoning"><h3>용도지역</h3><p class="case-note">임대 매물은 인근 필지의 토지이용계획·용도지역을 확인이 필요한 참고 정보로 제공합니다. 아래 ‘토지이용계획’과 ‘주변 조건’을 함께 확인하세요.</p></section>
+      <section class="detail-section" id="property-landuse"><h3>토지이용계획</h3><button class="outline landuse-toggle" type="button" data-explore="landuse-toggle" aria-expanded="false" aria-controls="landuse-facts">토지이용계획 보기</button><div id="landuse-facts" aria-live="polite" hidden></div></section>
+      <section class="detail-section nearby-section" id="property-transactions"><details id="nearby-details" class="nearby-details"><summary class="nearby-summary"><span class="nearby-summary-title">주변 실거래</span><span class="nearby-summary-count" id="nearby-count"></span></summary><div class="nearby-body"><div class="nearby-heading"><button class="outline" data-explore="transactions" aria-pressed="true" disabled>지도 표시</button></div>${areaUnitControls()}<div id="nearby-cases" aria-live="polite"><p class="case-note">가까운 토지·건물 거래를 찾고 있어요.</p></div></div></details></section>
+      <section class="detail-section commercial-section" id="property-commercial"><h3>상권</h3><div id="commercial-facts" aria-live="polite"></div></section>
+      <section class="detail-section" id="property-surrounding"><h3>주변 사업</h3><div id="surrounding-facts" aria-live="polite"></div></section>
+      <section class="detail-section" id="property-documents"><h3>건축물대장·토지대장 <small>보유 공공자료</small></h3><p class="case-note">보유한 건축물·토지대장을 살펴보고, 등기는 인터넷등기소에서 확인하세요.</p><div class="document-list"><div><span class="document-symbol">01</span><div><b>건축물대장</b><p>표제부·총괄표제부의 건물 현황</p></div><button class="outline" id="building-records-toggle" aria-expanded="false" aria-controls="building-records">건축물대장 보기</button></div><div><span class="document-symbol">02</span><div><b>토지(임야)대장</b><p>필지별 토지 기록</p></div><button class="outline" id="land-records-toggle" aria-expanded="false" aria-controls="land-records">토지대장 보기</button></div><div><span class="document-symbol">03</span><div><b>등기사항증명서</b><p>인터넷등기소에서 직접 열람</p></div><div class="document-actions"><button class="outline" data-explore="copy-address">주소 복사</button><a class="outline" href="https://www.iros.go.kr/" target="_blank" rel="noopener noreferrer">열람·발급 ↗</a></div></div></div><div id="building-records" class="building-records" hidden></div><div id="land-records" class="building-records" hidden></div></section>
+      <section class="detail-section inline-context" id="property-context"><h3>이 땅, 이런 점을 살펴보세요.</h3><div id="context-facts" aria-live="polite"></div></section>
+      <p class="detail-bottom-note">임대 매물은 외부 수집 정보로 실제 거래 전 공식 등기·현장 확인이 필요합니다. 사진과 발급 원본 PDF는 현재 보유 자료에 포함되어 있지 않습니다.</p></div>`;
   }
   function renderDetail() {
     if(!detail)return;
@@ -1311,11 +1322,32 @@ export function mountExplorer(root,{conditions,onEdit,onConditionsChange,onAnaly
     try {
       const fromResult=findGroupRow(id)||(compared.has(id)?compared.get(id):null);
       if(fromResult?.cohort==='rental'){
+        if(!fromResult.pnu&&fromResult.position){
+          try{
+            const response=await apiFetch(`/api/site-parcels?lat=${fromResult.position.lat}&lng=${fromResult.position.lng}`,{signal:abort.signal});
+            const data=await response.json();
+            if(response.ok&&data?.status==='ready'&&Array.isArray(data.features)&&data.features.length){
+              const f=data.features[0];
+              fromResult.pnu=String(f.id||'')||null;
+              fromResult.parcelAddress=f.properties?.address||'';
+            }
+          }catch{}
+        }
+        if(disposed||current!==detailVersion)return;
         detail={listing:fromResult};renderDetail();
         logEvent('view_detail',{source:'rental',usage:fromResult.rental?.dealType||'',district:fromResult.district||'',priceWon:fromResult.priceWon||null,address:fromResult.address||''},fromResult.id);
+        closeContext=mountInlineContext($('#context-facts'),fromResult,()=>{});
+        closeRecords=mountBuildingRecords($('#building-records'),$('#building-records-toggle'),fromResult);
+        closeLand=mountLandRecords($('#land-area-comparison'),$('#land-records'),$('#land-records-toggle'),fromResult);
+        closeCommercial=mountCommercial($('#commercial-facts'),fromResult,()=>{});
+        closeSurrounding=mountSurrounding($('#surrounding-facts'),fromResult,()=>{});
+        mountLandUse($('#landuse-facts'),fromResult.pnu);
+        closeStreetPreview=mountStreetPreview($('#street-inline'),fromResult.position);
         map.select(fromResult);
         $('#detail-title')?.focus({preventScroll:true});
         if(updateUrl)history.pushState(null,'',`#listing=${encodeURIComponent(id)}`);
+        loadNearby(id,current);
+        await showListingParcel(fromResult);
         return;
       }
       // 비서가 찾은 매물은 비서 결과의 정보(용도지역 포함)로 바로 상세를 구성한다.
@@ -1381,9 +1413,10 @@ export function mountExplorer(root,{conditions,onEdit,onConditionsChange,onAnaly
       if(listing?.position?.lat!=null&&listing?.position?.lng!=null){q.set('lat',String(listing.position.lat));q.set('lng',String(listing.position.lng));}
       if(listing?.pnu)q.set('pnu',String(listing.pnu));
       const suffix=q.toString()?`?${q}`:'';
-      const response=await apiFetch(`/api/nearby-transactions/${encodeURIComponent(id)}${suffix}`,{signal:abort.signal}),data=await response.json();
+      const apiId=String(id).startsWith('rental:')?`naver:${String(id).slice('rental:'.length)}`:id;
+      const response=await apiFetch(`/api/nearby-transactions/${encodeURIComponent(apiId)}${suffix}`,{signal:abort.signal}),data=await response.json();
       if(disposed||current!==detailVersion)return;
-      if(!response.ok||data.status!=='ready'||data.listingId!==id)throw new Error('Nearby unavailable');
+      if(!response.ok||data.status!=='ready'||data.listingId!==apiId)throw new Error('Nearby unavailable');
       nearby=data;scoreCard?.setNearby(data);map.setTransactions(data.cases);map.setTransactionsVisible(showTransactions);
     } catch {if(disposed||current!==detailVersion)return;nearby={status:'error',cases:[]};}
     renderNearby();syncTransactionToggle();
