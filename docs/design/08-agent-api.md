@@ -45,7 +45,7 @@
 Base URL:
 
 ```text
-https://tvrfrgozfoiucoeojrta.supabase.co/functions/v1/data/agent
+https://api.teojabi.com/api/v1/agent
 ```
 
 | 경로 | 인증 | 설명 |

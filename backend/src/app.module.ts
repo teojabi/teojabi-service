@@ -21,6 +21,7 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { EventsModule } from './events/events.module';
 import { PreferencesModule } from './preferences/preferences.module';
 import { ApiKeysModule } from './api-keys/api-keys.module';
+import { AgentModule } from './agent/agent.module';
 
 @Module({
   imports: [
@@ -46,6 +47,7 @@ import { ApiKeysModule } from './api-keys/api-keys.module';
     EventsModule,
     PreferencesModule,
     ApiKeysModule,
+    AgentModule,
   ],
   controllers: [AppController],
   providers: [AppService],

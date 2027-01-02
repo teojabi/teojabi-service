@@ -107,7 +107,8 @@ function rateLimit(req: Request, res: Response, next: NextFunction) {
 }
 
 function blockCrawlers(req: Request, res: Response, next: NextFunction) {
-  if (blockAiCrawlers && blockedBotPattern.test(String(req.headers['user-agent'] ?? ''))) {
+  // 에이전트 API는 API 키로 인증하므로 AI 에이전트 User-Agent를 허용한다.
+  if (!String(req.path || '').startsWith('/api/v1/agent') && blockAiCrawlers && blockedBotPattern.test(String(req.headers['user-agent'] ?? ''))) {
     res.status(403).json({ message: 'Forbidden' });
     return;
   }
