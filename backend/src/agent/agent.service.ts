@@ -651,7 +651,7 @@ export class AgentService {
         const numText = id.split(':').slice(1).join(':');
         if (!/^\d{1,30}$/.test(numText)) throw new Error(`invalid rental id: ${id}`);
         const internalKey = `rental:${numText}`;
-        const query = `naver_rent?${encodeURIComponent('매물번호')}=eq.${numText}&select=${encodeURIComponent('구,동,거래유형,보증금,월세,관리비,전용면적,연면적')}`;
+        const query = `naver_rent?${encodeURIComponent('매물번호')}=eq.${numText}&select=${encodeURIComponent('시도,구,동,거래유형,보증금,월세,관리비,전용면적,연면적')}`;
         const res = await fetch(`${this.supabaseUrl}/rest/v1/${query}&limit=1`, { headers: this.authHeaders() });
         const rows = res.ok ? await res.json().catch(() => []) : [];
         const raw = Array.isArray(rows) ? rows[0] : null;
@@ -660,7 +660,7 @@ export class AgentService {
           internalKey,
           payload: validateItem('favorite', internalKey, {
             id: internalKey,
-            address: ['서울특별시', raw['구'], raw['동']].filter(Boolean).join(' '),
+            address: [raw['시도'] || '서울특별시', raw['구'], raw['동']].filter(Boolean).join(' '),
             priceWon: num(raw['월세']) || num(raw['보증금']),
             areaM2: num(raw['전용면적']) || num(raw['연면적']),
             floorAreaM2: num(raw['연면적']),
@@ -772,14 +772,14 @@ export class AgentService {
     }
   }
   tools() {
-    return [
+    const tools = [
       {
         name: 'search_listings',
-        description: '서울 상업용 매물을 조건으로 검색한다. 가입 후 무료. 주소·PNU·원 단위 가격과 교육·문화재·관광 플래그를 포함한다.',
+        description: '서울·경기도 상업용 매물을 조건으로 검색한다. 가입 후 무료. 주소·원 단위 가격과 서울 매물의 교육·문화재·관광 플래그를 포함한다.',
         inputSchema: {
           type: 'object',
           properties: {
-            districts: { type: 'array', items: { type: 'string' }, description: '서울 자치구 목록(예: 강남구, 송파구)' },
+            districts: { type: 'array', items: { type: 'string' }, description: '서울 자치구·경기도 시군구 목록(예: 강남구, 송파구, 수원시 팔달구)' },
             dong: { type: 'string', description: '법정동 이름 일부' },
             q: { type: 'string', description: '주소·동·용도·매물번호·PNU 검색어' },
             budget_won: { type: 'integer', description: '매매가 상한(원)' },
@@ -801,11 +801,11 @@ export class AgentService {
       },
       {
         name: 'search_rentals',
-        description: '서울 상업용 건물 임대 매물(전세·월세)을 조건으로 검색한다. 가입 후 무료. 보증금·월세·관리비는 원(KRW) 단위이며 주소는 동 단위, 위치는 추정 좌표이다.',
+        description: '서울·경기도 상업용 건물 임대 매물(전세·월세)을 조건으로 검색한다. 가입 후 무료. 보증금·월세·관리비는 원(KRW) 단위이며 주소는 동 단위, 위치는 추정 좌표이다.',
         inputSchema: {
           type: 'object',
           properties: {
-            districts: { type: 'array', items: { type: 'string' }, description: '서울 자치구 목록(예: 강남구, 마포구)' },
+            districts: { type: 'array', items: { type: 'string' }, description: '서울 자치구·경기도 시군구 목록(예: 강남구, 마포구, 수원시 팔달구)' },
             dong: { type: 'string', description: '법정동 이름 일부' },
             q: { type: 'string', description: '주소·동·매물특징·매물번호 검색어' },
             deal_type: { type: 'string', enum: ['전세', '월세'], description: '거래 유형(전세/월세)' },
@@ -946,6 +946,30 @@ export class AgentService {
         },
       },
     ];
+    const titles: Record<string, string> = {
+      search_listings: 'Search Commercial Sale Listings',
+      search_rentals: 'Search Commercial Rentals',
+      list_auctions: 'List Court Auctions',
+      get_auction: 'Get Court Auction Detail',
+      list_onbid: 'List Onbid Auctions',
+      get_onbid: 'Get Onbid Auction Detail',
+      get_parcel_basic: 'Get Parcel Basics',
+      get_parcel_details: 'Get Parcel Records',
+      get_nearby_transactions: 'Get Nearby Transactions',
+      get_commercial: 'Get Commercial Area Data',
+      save_to_favorites: 'Save to Favorites',
+    };
+    return tools.map((tool: any) => ({
+      ...tool,
+      title: titles[tool.name] || tool.name,
+      annotations: {
+        title: titles[tool.name] || tool.name,
+        readOnlyHint: tool.name !== 'save_to_favorites',
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true,
+      },
+    }));
   }
 
   async callTool(name: string, args: Record<string, any>, userId?: string) {
@@ -973,7 +997,7 @@ export class AgentService {
       info: {
         title: 'Teojabi Agent API',
         version: '0.1.0',
-        description: '서울 상업용 부동산·경매·공매·필지·주변 거래·상권 조회. 가입자 무료 베타. 모든 응답에 출처·수집시각·신선도·검증 필요 표시가 포함된다.',
+        description: '서울·경기도 상업용 부동산 매물·임대·경매·공매·필지·주변 거래·상권 조회. 가입자 무료 베타. 모든 응답에 출처·수집시각·신선도·검증 필요 표시가 포함된다.',
       },
       servers: [{ url: 'https://api.teojabi.com/api/v1/agent' }],
       components: {

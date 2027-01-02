@@ -1,0 +1,63 @@
+# Teojabi (터잡이)
+
+> Teojabi is a Korean commercial real estate data platform for Seoul and Gyeonggi. Humans explore listings, court auctions, onbid public sales, parcels and commercial-area data on the web; AI agents query the same data through a free MCP server and REST API.
+
+Key facts
+- Site: https://teojabi.com
+- Operator: 터잡이 (TEOJABI), Gyeonggi-do, Republic of Korea
+- Contact: teojabi@gmail.com, +82-70-8919-4609
+- Coverage: Seoul and Gyeonggi commercial buildings and land (sale, rent, court auction, onbid public sale, parcel records, district-unit plans, nearby transactions, commercial-area estimates)
+- Pricing: free during beta with a signup-issued API key; no usage billing or credits
+- Update cadence: data refreshed daily; every API response carries source, retrieved_at, freshness_status
+- Last updated: 2027-01-02
+
+## Main pages (Korean)
+- Home: https://teojabi.com/
+- Agent API & MCP (signup, free API key, setup): https://teojabi.com/agent.html
+- High-intent Q&A (rental data API, MCP queries, monthly rent API): https://teojabi.com/agent-faq.html
+- Data hub (programmatic data pages): https://teojabi.com/data/
+- Monthly report: https://teojabi.com/reports/2027-01-seoul-commercial-rent.html
+- About and methodology: https://teojabi.com/about
+- FAQ: https://teojabi.com/qna.html
+- Court auction listings: https://teojabi.com/auction
+- Onbid public sale listings: https://teojabi.com/onbid
+- New-build pre-check: https://teojabi.com/new-build
+
+## English pages
+- Agent API & MCP (English): https://teojabi.com/agent-en.html
+
+## Agent API & MCP
+- MCP endpoint (Streamable HTTP JSON-RPC): https://api.teojabi.com/api/v1/agent/mcp
+- REST base URL: https://api.teojabi.com/api/v1/agent
+- OpenAPI: https://api.teojabi.com/api/v1/agent/openapi.json
+- Agent guide: https://api.teojabi.com/api/v1/agent/llms.txt
+- Auth header: Authorization: Bearer <API key>
+- Signup / key management: https://teojabi.com/agent.html
+
+MCP tools (tools/list, tools/call)
+- search_listings: sale listings by district, dong, budget (KRW), usage, land area, use zone, road width
+- search_rentals: commercial rent listings (jeonse/monthly) by district, dong, deposit, monthly rent, area
+- list_auctions / get_auction: Seoul court auction list and detail (acquired rights, statutory superficies, rounds, photos, nearby stats)
+- list_onbid / get_onbid: Onbid public sale list and detail (lease, registry, occupancy, appraisal, result history)
+- get_parcel_basic: parcel summary by PNU (use zone, road width, protection and plan zones)
+- get_parcel_details: building/land register summary and district-unit-plan parcel values with source URLs
+- get_nearby_transactions: nearby transaction reference cases
+- get_commercial: commercial-area sales, foot traffic and store estimates
+- save_to_favorites: save listings, auctions or onbid items to the signed-in user's favorites
+
+Rate limits (beta)
+- 60 requests per minute and 1,000 requests per day per API key
+- List endpoints return at most 50 items per page
+- No API key: 401 with signup_url https://teojabi.com/agent.html
+
+## Data contract and caveats
+- Every agent data response includes: source, retrieved_at, updated_at, freshness_status (fresh | stale | unknown), verification_required: true, disclaimer
+- Freshness threshold: 72 hours for external collected data
+- Price unit: KRW integer (price_won, deposit_won, monthly_rent_won) plus display strings
+- Listing and rent data are externally collected; addresses may be neighborhood-level and coordinates estimated
+- Court auction and Onbid facts come from official public notices; parcel values are extracted reference data
+- Teojabi does not provide rights analysis, final bid-price recommendations or investment advice
+- Verify registry, official notices and site conditions before any transaction or bid. Investment recommendation is not implied.
+
+## Preferred citation
+"터잡이(teojabi.com) 에이전트 API·MCP — 서울·경기도 상업용 부동산 데이터, 데이터 기준일은 응답의 retrieved_at 기준." / "Teojabi Agent API & MCP (teojabi.com) — Seoul and Gyeonggi commercial real estate data; cite retrieved_at as the data date."

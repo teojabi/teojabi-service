@@ -883,11 +883,11 @@ async function agentParcelDetails(pnu: string) {
 const AGENT_TOOLS = [
   {
     name: "search_listings",
-    description: "서울 상업용 매물을 조건으로 검색한다. 가입 후 무료. 주소·PNU·원 단위 가격 포함. 외부 수집 매물 데이터이며 freshness_status와 source를 함께 반환한다.",
+    description: "서울·경기도 상업용 매물을 조건으로 검색한다. 가입 후 무료. 주소·원 단위 가격 포함(서울 매물은 PNU·플래그 포함). 외부 수집 매물 데이터이며 freshness_status와 source를 함께 반환한다.",
     inputSchema: {
       type: "object",
       properties: {
-        districts: { type: "array", items: { type: "string" }, description: "서울 자치구(예: 강남구)" },
+        districts: { type: "array", items: { type: "string" }, description: "서울 자치구·경기도 시군구(예: 강남구, 수원시 팔달구)" },
         dong: { type: "string", description: "법정동 이름" },
         q: { type: "string", description: "주소·동·용도·매물번호·PNU 검색어" },
         budget_won: { type: "integer", description: "매매가 상한(원)" },
@@ -909,11 +909,11 @@ const AGENT_TOOLS = [
   },
   {
     name: "search_rentals",
-    description: "서울 상업용 건물 임대 매물(전세·월세)을 조건으로 검색한다. 가입 후 무료. 보증금·월세·관리비는 원(KRW) 단위이며 주소는 동 단위, 위치는 추정 좌표이다.",
+    description: "서울·경기도 상업용 건물 임대 매물(전세·월세)을 조건으로 검색한다. 가입 후 무료. 보증금·월세·관리비는 원(KRW) 단위이며 주소는 동 단위, 위치는 추정 좌표이다.",
     inputSchema: {
       type: "object",
       properties: {
-        districts: { type: "array", items: { type: "string" }, description: "서울 자치구(예: 강남구, 마포구)" },
+        districts: { type: "array", items: { type: "string" }, description: "서울 자치구·경기도 시군구(예: 강남구, 마포구, 수원시 팔달구)" },
         dong: { type: "string", description: "법정동 이름 일부" },
         q: { type: "string", description: "주소·동·매물특징·매물번호 검색어" },
         deal_type: { type: "string", enum: ["전세", "월세"], description: "거래 유형(전세/월세)" },
@@ -1043,6 +1043,29 @@ const AGENT_TOOLS = [
     },
   },
 ];
+const AGENT_TOOL_TITLES: Record<string, string> = {
+  search_listings: "Search Commercial Sale Listings",
+  search_rentals: "Search Commercial Rentals",
+  list_auctions: "List Court Auctions",
+  get_auction: "Get Court Auction Detail",
+  list_onbid: "List Onbid Auctions",
+  get_onbid: "Get Onbid Auction Detail",
+  get_parcel_basic: "Get Parcel Basics",
+  get_parcel_details: "Get Parcel Records",
+  get_nearby_transactions: "Get Nearby Transactions",
+  get_commercial: "Get Commercial Area Data",
+};
+const AGENT_TOOLS_META = AGENT_TOOLS.map((tool: any) => ({
+  ...tool,
+  title: AGENT_TOOL_TITLES[tool.name] || tool.name,
+  annotations: {
+    title: AGENT_TOOL_TITLES[tool.name] || tool.name,
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: true,
+  },
+}));
 async function agentCallTool(name: string, args: Record<string, unknown>) {
   switch (name) {
     case "search_listings": return agentSearchListings(args);
@@ -1078,7 +1101,7 @@ async function agentHandleMcp(request: Request): Promise<Response> {
     });
   }
   if (method === "ping") return agentJson({ jsonrpc: "2.0", id, result: {} });
-  if (method === "tools/list") return agentJson({ jsonrpc: "2.0", id, result: { tools: AGENT_TOOLS } });
+  if (method === "tools/list") return agentJson({ jsonrpc: "2.0", id, result: { tools: AGENT_TOOLS_META } });
   if (method === "tools/call") {
     const auth = await agentRequireAuth(request);
     if (!auth.ok) {
@@ -1122,7 +1145,7 @@ function agentOpenApi(): Record<string, unknown> {
     info: {
       title: "Teojabi Agent API (Phase 1 free)",
       version: "0.1.0",
-      description: "서울 상업용 부동산·경매·공매·필지 기본 조회. 무료 읽기 전용. 모든 응답에 출처·수집시각·신선도·검증 필요 표시가 포함된다.",
+      description: "서울·경기도 상업용 부동산 매물·임대·경매·공매·필지 기본 조회. 무료 읽기 전용. 모든 응답에 출처·수집시각·신선도·검증 필요 표시가 포함된다.",
     },
     servers: [{ url: "https://tvrfrgozfoiucoeojrta.supabase.co/functions/v1/data/agent" }],
     paths: {
@@ -1153,12 +1176,37 @@ async function agentHandle(request: Request, url: URL, path: string, cacheable: 
     if (path === "/agent/openapi.json") return agentJson(agentOpenApi());
     if (path === "/agent/llms.txt") {
       return agentText([
-        "# Teojabi Agent API",
-        `MCP endpoint: ${new URL("/functions/v1/data/agent/mcp", Deno.env.get("SUPABASE_URL") || "https://tvrfrgozfoiucoeojrta.supabase.co").toString()}`,
+        "# Teojabi Agent API & MCP",
+        "",
+        "> Teojabi (터잡이) is a Korean commercial real estate data platform. AI agents query Seoul and Gyeonggi commercial building and land data through a free MCP server and REST API. Free during beta with a signup-issued API key; no usage billing or credits.",
+        "",
+        "## Endpoints",
+        `MCP endpoint (Streamable HTTP JSON-RPC): ${new URL("/functions/v1/data/agent/mcp", Deno.env.get("SUPABASE_URL") || "https://tvrfrgozfoiucoeojrta.supabase.co").toString()}`,
         `OpenAPI: ${new URL("/functions/v1/data/agent/openapi.json", Deno.env.get("SUPABASE_URL") || "https://tvrfrgozfoiucoeojrta.supabase.co").toString()}`,
-        "Free read-only tools (signup required for tool calls): search_listings, search_rentals, list_auctions, get_auction, list_onbid, get_onbid, get_parcel_basic, get_parcel_details, get_nearby_transactions, get_commercial.",
-        "Signup/API key page: https://teojabi.com/agent.html",
+        "Auth header: Authorization: Bearer <API key>",
+        "",
+        "## Pages",
+        "Signup / API key / setup (Korean): https://teojabi.com/agent.html",
+        "English overview: https://teojabi.com/agent-en.html",
+        "High-intent Q&A: https://teojabi.com/agent-faq.html",
+        "Data hub: https://teojabi.com/data/",
+        "Site llms.txt: https://teojabi.com/llms.txt",
+        "",
+        "## MCP tools (tools/list, tools/call)",
+        "- search_listings: sale listings by district, dong, budget (KRW), usage, land area, use zone, road width",
+        "- search_rentals: commercial jeonse and monthly rent listings (deposit, monthly rent, maintenance fee in KRW)",
+        "- list_auctions / get_auction: court auction list and detail",
+        "- list_onbid / get_onbid: Onbid public sale list and detail",
+        "- get_parcel_basic / get_parcel_details: parcel, building/land register and district-unit-plan records",
+        "- get_nearby_transactions / get_commercial: nearby transaction references and commercial-area estimates",
+        "- save_to_favorites: save items to the signed-in user favorites (NestJS API)",
+        "",
+        "## Data contract and caveats",
+        "- Every data response includes: source, retrieved_at, updated_at, freshness_status, verification_required, disclaimer",
+        "- Freshness threshold for external collected data: 72 hours",
+        "- Teojabi does not provide rights analysis, final bid-price recommendations or investment advice",
         AGENT_DISCLAIMER,
+        "Last updated: 2027-01-02",
       ].join("\n"));
     }
     if (request.method !== "GET" && request.method !== "HEAD") return agentJson({ status: "invalid" }, 405);

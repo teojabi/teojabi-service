@@ -2,6 +2,20 @@
 
 부동산 컨설팅 매물을 지도 기반으로 탐색하고, 공공데이터(건축물대장·토지대장·공시지가)와 결합하여 실질적인 부동산 정보를 제공하는 웹 서비스입니다.
 
+## AI Agent / MCP (English)
+
+Teojabi exposes Seoul and Gyeonggi commercial real-estate data to AI agents through a remote MCP server and REST API. Tools cover commercial sale listings, rentals (전세/월세), court auctions, Onbid public auctions, parcel records, nearby transactions, commercial-area estimates, and favorites.
+
+- Website: https://teojabi.com/
+- Agent guide: https://teojabi.com/agent.html
+- Remote MCP (Streamable HTTP): https://api.teojabi.com/api/v1/agent/mcp
+- OpenAPI: https://api.teojabi.com/api/v1/agent/openapi.json
+- Agent-readable summary: https://teojabi.com/llms.txt
+- AI catalog: https://teojabi.com/.well-known/ai-catalog.json
+- MCP server card: https://teojabi.com/mcp-server-card.json
+
+Beta access is free. Create a free API key at https://teojabi.com/agent.html, then send `Authorization: Bearer <API_KEY>`. Responses include source, timestamps, freshness status, and a verification disclaimer. Listing addresses can be neighborhood-level and coordinates are estimated; verify official records and the site before any transaction.
+
 ## 기술 스택
 
 | 계층 | 기술 |

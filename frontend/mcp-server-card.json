@@ -1,0 +1,41 @@
+{
+  "name": "Teojabi Agent MCP",
+  "title": "Teojabi Agent MCP",
+  "description": "Seoul and Gyeonggi commercial real estate data for AI agents: sale and rent listings, court and public auctions, parcel records, nearby transactions, and commercial-area estimates.",
+  "version": "1.0.0",
+  "protocolVersion": "2025-03-26",
+  "url": "https://api.teojabi.com/api/v1/agent/mcp",
+  "serverUrl": "https://api.teojabi.com/api/v1/agent/mcp",
+  "transport": {
+    "type": "streamable-http"
+  },
+  "authentication": {
+    "type": "bearer",
+    "description": "Free beta API key. Sign up and issue a key at https://teojabi.com/agent.html. Send Authorization: Bearer <key>."
+  },
+  "documentationUrl": "https://teojabi.com/agent.html",
+  "openApiUrl": "https://api.teojabi.com/api/v1/agent/openapi.json",
+  "iconUrl": "https://teojabi.com/assets/logo.png",
+  "repositoryUrl": "https://github.com/teojabi/teojabi-service",
+  "tools": [
+    {"name": "search_listings", "title": "Search Commercial Sale Listings"},
+    {"name": "search_rentals", "title": "Search Commercial Rentals"},
+    {"name": "list_auctions", "title": "List Court Auctions"},
+    {"name": "get_auction", "title": "Get Court Auction Detail"},
+    {"name": "list_onbid", "title": "List Onbid Auctions"},
+    {"name": "get_onbid", "title": "Get Onbid Auction Detail"},
+    {"name": "get_parcel_basic", "title": "Get Parcel Basics"},
+    {"name": "get_parcel_details", "title": "Get Parcel Records"},
+    {"name": "get_nearby_transactions", "title": "Get Nearby Transactions"},
+    {"name": "get_commercial", "title": "Get Commercial Area Data"},
+    {"name": "save_to_favorites", "title": "Save to Favorites"}
+  ],
+  "representativeQueries": [
+    "Find commercial buildings for sale in Gangnam-gu, Seoul under 10 billion KRW",
+    "Find monthly-rent offices in Mapo-gu with a 50 million KRW deposit",
+    "Show Seoul court auction items in Jung-gu below 1 billion KRW",
+    "Get the zoning and building register summary for a parcel PNU",
+    "Find recent commercial building transactions near Gangnam Station"
+  ],
+  "disclaimer": "참고용 데이터이며 실제 거래·입찰 전 공식 등기와 현장 확인이 필요합니다."
+}

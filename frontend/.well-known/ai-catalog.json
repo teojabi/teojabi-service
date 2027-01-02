@@ -1,0 +1,34 @@
+{
+  "specVersion": "1.0",
+  "host": {
+    "displayName": "Teojabi",
+    "identifier": "https://teojabi.com",
+    "documentationUrl": "https://teojabi.com/agent.html"
+  },
+  "entries": [
+    {
+      "identifier": "urn:air:teojabi.com:mcp:agent",
+      "type": "application/mcp-server-card+json",
+      "url": "https://teojabi.com/mcp-server-card.json",
+      "displayName": "Teojabi Agent MCP",
+      "description": "Seoul and Gyeonggi commercial real estate data for AI agents: sale and rent listings, auctions, parcel records, nearby transactions, and commercial-area estimates.",
+      "representativeQueries": [
+        "Find commercial buildings for sale in Gangnam-gu, Seoul",
+        "Find monthly-rent offices in Mapo-gu under 1 million KRW per month",
+        "Show Seoul court auction items in Jung-gu",
+        "Get parcel records for a PNU"
+      ]
+    },
+    {
+      "identifier": "urn:air:teojabi.com:api:agent",
+      "type": "application/vnd.oai.openapi+json",
+      "url": "https://api.teojabi.com/api/v1/agent/openapi.json",
+      "displayName": "Teojabi Agent API",
+      "description": "REST API for Seoul commercial real estate listings, rentals, auctions, parcel records, nearby transactions, and commercial area data.",
+      "representativeQueries": [
+        "Search Seoul commercial real estate data via API",
+        "Get Teojabi OpenAPI specification"
+      ]
+    }
+  ]
+}
