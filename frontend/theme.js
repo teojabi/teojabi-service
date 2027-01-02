@@ -1,6 +1,6 @@
 (()=>{
   const key='teojabi.theme.v1';
-  let mode='light';try{if(localStorage.getItem(key)==='dark')mode='dark';}catch{}
+  let mode='dark';try{const saved=localStorage.getItem(key);if(saved==='light'||saved==='dark')mode=saved;}catch{}
   const apply=()=>{
     document.documentElement.dataset.theme=mode;
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content',mode==='dark'?'#080F21':'#F7F8FA');

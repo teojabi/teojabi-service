@@ -162,3 +162,5 @@ input,textarea,select{color:var(--text);background:var(--card)}button:focus-visi
   .header nav{order:3;flex:1 0 100%;width:100%;overflow:visible;flex-wrap:wrap;justify-content:flex-start;gap:6px 14px;padding:0}
   .header nav a,.header nav button{font-size:13px;min-height:32px}
 }
+
+.member-quick-actions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}.member-quick-actions .outline{min-height:36px;padding:6px 10px;font-size:13px}
