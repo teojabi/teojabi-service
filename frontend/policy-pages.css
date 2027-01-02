@@ -16,3 +16,12 @@
 @media(max-width:850px){.guide-layout{grid-template-columns:1fr}.guide-sidebar{position:static;display:none}.guide-article{padding:28px}.guide-hero-tag{display:none}.guide-hero h1{font-size:36px}.guide-back>p{display:none}}
 @media(max-width:550px){.guide-page{margin:0 16px;padding-top:24px}.policy-document .header{gap:20px;padding:18px 20px}.policy-document .header nav{gap:13px}.policy-document .header nav a{font-size:13px}.guide-hero{padding:24px 0}.guide-hero h1{font-size:30px}.guide-hero p{font-size:13px}.guide-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:5px;margin-bottom:20px}.guide-nav a{font-size:11px;padding:12px 5px}.guide-article{padding:22px 18px;border-radius:14px}.guide-prose{font-size:13px;line-height:1.95}.guide-prose h2{font-size:18px}.guide-prose ul{padding-left:18px}.guide-article-meta{font-size:10px}.guide-beta-panel,.guide-about{padding:22px 18px}.guide-beta-panel h2,.guide-about h2{font-size:23px}.guide-feature-grid{grid-template-columns:1fr;gap:12px}.guide-feature-grid article{padding:18px}.guide-company{padding:20px 16px}.guide-info>div{grid-template-columns:82px minmax(0,1fr);gap:10px;font-size:12px}.guide-company h2{font-size:17px}.guide-notice{padding:16px}.guide-related{flex-wrap:wrap}.guide-questions summary{font-size:13px}}
 @media print{.policy-document{background:white;color:black}.policy-document .header,.guide-sidebar,.guide-nav,.guide-back,.service-footer,.guide-breadcrumb,.guide-hero-tag,.guide-document-end a{display:none!important}.guide-page{max-width:none;margin:0;padding:0}.guide-layout{display:block}.guide-article{border:0;box-shadow:none;padding:0}.guide-hero{padding:0 0 20px}.guide-prose h2{break-after:avoid}.guide-company,.guide-feature-grid article{break-inside:avoid}}
+
+/* 모바일 정책 페이지 상단 메뉴 겹침 방지 */
+@media(max-width:700px){
+  .policy-document .header{gap:8px;padding:12px;flex-wrap:nowrap;min-width:0}
+  .policy-document .header .brand{flex:0 0 auto}
+  .policy-document .header nav{flex:1 1 auto;min-width:0;gap:12px;overflow-x:auto;overflow-y:hidden;padding:2px 0;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .policy-document .header nav::-webkit-scrollbar{display:none}
+  .policy-document .header nav a{flex:0 0 auto;font-size:13px;white-space:nowrap;min-height:36px}
+}
