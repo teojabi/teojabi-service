@@ -531,6 +531,7 @@ async function agentSearchListings(args: Record<string, unknown> = {}) {
     p_exclude_education: args.exclude_education === true,
     p_exclude_heritage: args.exclude_heritage === true,
     p_only_tourism: args.only_tourism === true,
+    p_only_tourist_special: args.only_tourist_special === true,
   });
   if (error) throw error;
   return data;
@@ -876,7 +877,8 @@ const AGENT_TOOLS = [
         min_road_width_m: { type: "number", description: "최소 도로폭(m)" },
         exclude_education: { type: "boolean", description: "교육보호구역 해당 매물 제외" },
         exclude_heritage: { type: "boolean", description: "문화재보존구역 해당 매물 제외" },
-        only_tourism: { type: "boolean", description: "관광특화구역 해당 매물만 조회" },
+        only_tourism: { type: "boolean", description: "관광숙박특화구역 해당 매물만 조회" },
+        only_tourist_special: { type: "boolean", description: "법정 관광특구 해당 매물만 조회" },
         sort: { type: "string", enum: ["price", "area", "recent"], default: "price", description: "정렬 기준" },
         page: { type: "integer", minimum: 1, default: 1, description: "페이지 번호" },
         size: { type: "integer", minimum: 1, maximum: 50, default: 20, description: "페이지당 건수(최대 50)" },
