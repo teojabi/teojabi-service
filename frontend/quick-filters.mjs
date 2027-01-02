@@ -3,20 +3,30 @@ import {PURPOSES,ZONING_OPTIONS,AUCTION_USAGES,AUCTION_SOURCES,AUCTION_DEAL_TYPE
 import {areaInput} from './recent-search.mjs';
 import {BUILD_DEFAULTS,buildCriteriaFields,buildConditionLabels,buildUseLabel} from './build-criteria.mjs';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const labels={budget:'매입 예산',districts:'지역',purpose:'찾는 목적',area:'대지면적',zones:'용도지역',auction:'경매 물건',build:'신축 용도·부지'};
+const labels={trade:'거래 유형',budget:'매입 예산',districts:'지역',purpose:'찾는 목적',area:'대지면적',zones:'용도지역',auction:'경매 물건',build:'신축 용도·부지',rent:'임대 조건'};
 export function mountQuickFilters(root,{getValue,onChange}){
   const abort=new AbortController();let active=null,timer=null,dirty=false,openingArea=null;
   root.innerHTML=`<div class="quick-chip-row" role="group" aria-label="현재 검색 조건 바로 수정">${Object.entries(labels).map(([key,label])=>`<button type="button" class="pill quick-chip" data-filter="${key}" aria-expanded="false" aria-controls="quick-filter-editor"><span class="quick-chip-label">${label}</span><span data-filter-value></span><span class="quick-chevron" aria-hidden="true">⌄</span></button>`).join('')}</div><section class="quick-filter-editor" id="quick-filter-editor" hidden aria-labelledby="quick-filter-title"><div class="quick-filter-head"><div><h2 id="quick-filter-title"></h2><p>바꾸면 자동으로 반영돼요.</p></div><button type="button" class="quick-close" data-close aria-label="조건 편집 닫기">×</button></div><div class="quick-filter-content"></div><p class="validation quick-filter-error" role="alert"></p></section><p class="quick-remember" role="status">최근 검색 조건을 자동으로 기억해요.</p>`;
   const $=s=>root.querySelector(s),panel=$('.quick-filter-editor');
   root.insertAdjacentHTML('beforeend','<p class="build-applied-summary" data-build-summary hidden></p>');
   function update(){
-    const v=getValue(),auction=v.auction||{},texts={budget:v.budgetWon?`${(v.budgetWon/1e8).toLocaleString('ko-KR',{maximumFractionDigits:8})}억원 이하`:'예산 제한 없음',districts:v.districts?.join(' · ')||'서울 전체',purpose:purposeLabel(v.purpose),area:areaRangeLabel(v.minAreaM2,v.maxAreaM2,v.areaUnit),zones:v.zones?.join(' · ')||'용도지역 전체',auction:auction.enabled?`포함${auction.source==='onbid'?' · 공매':auction.source==='both'?' · 경매+공매':''}${auction.usages?.length?' · '+auction.usages.join('·'):''}${auction.maxPriceWon?` · 최저 ${(auction.maxPriceWon/1e8).toLocaleString('ko-KR')}억 이하`:''}${auction.maxBidRate?` · 최저가율 ${auction.maxBidRate}% 이하`:''}${auction.failMax?` · 유찰 ${auction.failMax}회 이하`:''}`:'미포함'};
+    const v=getValue(),rent=v.tradeType==='rent',auction=v.auction||{};
+    const rentParts=[];if(v.dealType)rentParts.push(v.dealType);if(v.maxDepositWon)rentParts.push(`보증금 ${Number(v.maxDepositWon/10000).toLocaleString('ko-KR',{maximumFractionDigits:2})}만원 이하`);if(v.maxMonthlyRentWon)rentParts.push(`월세 ${Number(v.maxMonthlyRentWon/10000).toLocaleString('ko-KR',{maximumFractionDigits:2})}만원 이하`);if(v.rentQuery)rentParts.push(`"${v.rentQuery}"`);
+    const areaText=areaRangeLabel(v.minAreaM2,v.maxAreaM2,v.areaUnit);
+    const texts={trade:rent?'임대':'매매',budget:v.budgetWon?`${(v.budgetWon/1e8).toLocaleString('ko-KR',{maximumFractionDigits:8})}억원 이하`:'예산 제한 없음',districts:v.districts?.join(' · ')||'서울 전체',purpose:purposeLabel(v.purpose),area:rent?areaText.replace(/^대지/,'전용'):areaText,zones:v.zones?.join(' · ')||'용도지역 전체',auction:auction.enabled?`포함${auction.source==='onbid'?' · 공매':auction.source==='both'?' · 경매+공매':''}${auction.usages?.length?' · '+auction.usages.join('·'):''}${auction.maxPriceWon?` · 최저 ${(auction.maxPriceWon/1e8).toLocaleString('ko-KR')}억 이하`:''}${auction.maxBidRate?` · 최저가율 ${auction.maxBidRate}% 이하`:''}${auction.failMax?` · 유찰 ${auction.failMax}회 이하`:''}`:'미포함',rent:rentParts.length?rentParts.join(' · '):'조건 전체'};
     const buildLabels=buildConditionLabels(v);texts.build=buildUseLabel(v.buildUse)+(buildLabels.length>(v.buildUse?1:0)?` · 조건 ${buildLabels.length-(v.buildUse?1:0)}개`:'');
     $('[data-build-summary]').hidden=v.purpose!=='new-build'||!buildLabels.length;$('[data-build-summary]').textContent=buildLabels.join(' · ');
-    for(const b of root.querySelectorAll('[data-filter]')){b.hidden=b.dataset.filter==='build'&&v.purpose!=='new-build';b.querySelector('[data-filter-value]').textContent=texts[b.dataset.filter];b.setAttribute('aria-label',`${labels[b.dataset.filter]} 변경: ${texts[b.dataset.filter]}`);b.setAttribute('aria-expanded',String(active===b.dataset.filter));}
+    for(const b of root.querySelectorAll('[data-filter]')){
+      const key=b.dataset.filter;
+      b.hidden=key==='rent'?!rent:(rent&&['budget','purpose','zones','auction','build'].includes(key))||(!rent&&key==='build'&&v.purpose!=='new-build');
+      if(key==='area'){const label=b.querySelector('.quick-chip-label');if(label)label.textContent=rent?'전용면적':'대지면적';}
+      b.querySelector('[data-filter-value]').textContent=texts[key];
+      b.setAttribute('aria-label',`${key==='area'&&rent?'전용면적':labels[key]} 변경: ${texts[key]}`);
+      b.setAttribute('aria-expanded',String(active===key));
+    }
     for(const b of root.querySelectorAll('[data-choice]')){
       const {choice,value}=b.dataset;
-      const chosen=choice==='budget'?(value===''?!v.budgetWon:v.budgetWon===Number(value)*1e8):choice==='purpose'?(v.purpose||'')===value:choice==='districts'?(value===''?!v.districts?.length:v.districts?.includes(value)):choice==='auction'?(value==='on'?Boolean(v.auction?.enabled):!v.auction?.enabled):choice==='auctionSource'?((v.auction?.source||'both')===value):choice==='auctionDealType'?((v.auction?.dealType||'')===value):choice==='auctionSaleKind'?((v.auction?.saleKind||'')===value):value===''?!v.zones?.length:v.zones?.includes(value);
+      const chosen=choice==='trade'?(value==='rent'?rent:!rent):choice==='rentDeal'?(v.dealType||'')===value:choice==='budget'?(value===''?!v.budgetWon:v.budgetWon===Number(value)*1e8):choice==='purpose'?(v.purpose||'')===value:choice==='districts'?(value===''?!v.districts?.length:v.districts?.includes(value)):choice==='auction'?(value==='on'?Boolean(v.auction?.enabled):!v.auction?.enabled):choice==='auctionSource'?((v.auction?.source||'both')===value):choice==='auctionDealType'?((v.auction?.dealType||'')===value):choice==='auctionSaleKind'?((v.auction?.saleKind||'')===value):value===''?!v.zones?.length:v.zones?.includes(value);
       b.setAttribute('aria-pressed',String(Boolean(chosen)));
     }
   }
@@ -43,6 +53,13 @@ export function mountQuickFilters(root,{getValue,onChange}){
       dirty=false;
       commit({auction:{...cur,enabled:true,maxPriceWon:$('#quick-auction-price').value.trim()?Number($('#quick-auction-price').value)*1e8:null,maxBidRate:$('#quick-auction-rate').value.trim()?Number($('#quick-auction-rate').value):null,failMax:$('#quick-auction-fail').value.trim()?Number($('#quick-auction-fail').value):null}});
     }
+    if(active==='rent'){
+      const deposit=$('#quick-rent-deposit')?.value.trim()||'',monthly=$('#quick-rent-monthly')?.value.trim()||'',q=$('#quick-rent-query')?.value.trim()||'';
+      const ok=value=>value===''||(/^\d+(?:\.\d+)?$/.test(value)&&Number(value)>=0);
+      if(!ok(deposit)||!ok(monthly)){$('.quick-filter-error').textContent='보증금과 월세는 0 이상의 숫자로 입력해 주세요.';return false;}
+      dirty=false;
+      commit({maxDeposit:deposit,maxMonthly:monthly,maxDepositWon:deposit?Math.round(Number(deposit)*10000):null,maxMonthlyRentWon:monthly?Math.round(Number(monthly)*10000):null,rentQuery:q});
+    }
     return true;
   }
   function close({discard=false}={}){
@@ -54,6 +71,8 @@ export function mountQuickFilters(root,{getValue,onChange}){
     if(active===key){close();return;}if(!flush())return;
     active=key;const v=getValue();$('#quick-filter-title').textContent=labels[key];panel.hidden=false;$('.quick-filter-error').textContent='';
     let html='';
+    if(key==='trade')html=`<p class="quick-help">매매와 임대 중 찾을 거래 유형을 선택하세요.</p><div class="quick-choice-grid quick-purposes">${choice('trade','sale','매매')}${choice('trade','rent','임대')}</div>`;
+    if(key==='rent')html=`<p class="quick-help">전세·월세와 보증금·월세 상한을 설정하세요. 비워두면 제한 없음.</p><div class="quick-choice-grid">${[['','전체'],['전세','전세'],['월세','월세']].map(([value,label])=>`<button type="button" class="quick-choice" data-choice="rentDeal" data-value="${value}" aria-pressed="${(v.dealType||'')===value}">${label}</button>`).join('')}</div><div class="quick-area-row"><label for="quick-rent-deposit">최대 보증금<input class="quick-number" id="quick-rent-deposit" inputmode="numeric" placeholder="제한 없음" value="${v.maxDepositWon?Number(v.maxDepositWon/10000):''}"><span>만원</span></label><label for="quick-rent-monthly">최대 월세<input class="quick-number" id="quick-rent-monthly" inputmode="numeric" placeholder="제한 없음" value="${v.maxMonthlyRentWon?Number(v.maxMonthlyRentWon/10000):''}"><span>만원</span></label></div><label class="quick-number-label" for="quick-rent-query">검색어 <span>동·특징·매물번호</span></label><input id="quick-rent-query" class="quick-number" type="search" maxlength="80" autocomplete="off" value="${esc(v.rentQuery||'')}" placeholder="예: 성수동 사무실">`;
     if(key==='budget')html=`<div class="quick-choice-grid">${[20,30,50,100,200].map(n=>choice('budget',n,`${n}억 이하`)).join('')}${choice('budget','','예산 제한 없음')}</div><label class="quick-number-label" for="quick-budget">예산 직접 입력 <span>억원 이하</span></label><input id="quick-budget" class="quick-number" inputmode="decimal" autocomplete="off" value="${v.budgetWon?v.budgetWon/1e8:''}" placeholder="예: 80">`;
     if(key==='districts')html=`<p class="quick-help">여러 지역을 함께 선택할 수 있어요.</p><div class="quick-choice-grid quick-districts">${choice('districts','','서울 전체')}${DISTRICTS.map(d=>choice('districts',d,d)).join('')}</div>`;
     if(key==='purpose')html=`<div class="quick-choice-grid quick-purposes">${PURPOSES.map(p=>choice('purpose',p.id,p.label)).join('')}${choice('purpose','','목적 미정')}</div>`;
@@ -80,7 +99,13 @@ export function mountQuickFilters(root,{getValue,onChange}){
     if(usage){const cur=getValue().auction||{},list=cur.usages||[],u=usage.dataset.auctionUsage;dirty=false;clearTimeout(timer);commit({auction:{...cur,enabled:true,usages:list.includes(u)?list.filter(x=>x!==u):[...list,u]}});return;}
     const b=e.target.closest('[data-choice]');if(!b)return;
     const {choice:key,value}=b.dataset,v=getValue();dirty=false;clearTimeout(timer);
-    if(key==='budget'){commit({budgetWon:value===''?null:toWon(value,'EOK')});$('#quick-budget').value=value;}
+    if(key==='trade'){
+      const next={tradeType:value==='rent'?'rent':'sale'};
+      if(value==='rent')Object.assign(next,{purpose:null,budgetWon:null,zones:[],...BUILD_DEFAULTS,auction:{...(v.auction||{}),enabled:false}});
+      commit(next);
+    }
+    else if(key==='rentDeal')commit({dealType:value||''});
+    else if(key==='budget'){commit({budgetWon:value===''?null:toWon(value,'EOK')});$('#quick-budget').value=value;}
     else if(key==='purpose')commit({purpose:value||null,...(value!=='new-build'?BUILD_DEFAULTS:{})});
     else if(key==='auction')commit({auction:{...(v.auction||{}),enabled:value==='on'}});
     else if(key==='auctionSource')commit({auction:{...(v.auction||{}),source:value||'court'}});

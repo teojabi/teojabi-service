@@ -30,3 +30,25 @@ export function areaHelp(values) {
   const converted=values.areaUnit==='pyeong'&&(range.minAreaM2!=null||range.maxAreaM2!=null)?`약 ${areaRangeLabel(range.minAreaM2,range.maxAreaM2)} · `:'';
   return `${converted}매물 기재 대지면적 기준 · 1평 ≈ 3.3058㎡`;
 }
+export function rentCriteriaFields(values={}) {
+  const unit=values.areaUnit||'pyeong';
+  return `<fieldset class="criteria-area"><legend>전용면적 <small>선택</small></legend><div class="area-range-inputs"><label><span>최소 전용면적</span><input name="minArea" inputmode="decimal" placeholder="제한 없음" value="${esc(values.minArea||'')}" autocomplete="off"></label><span class="range-separator" aria-hidden="true">~</span><label><span>최대 전용면적</span><input name="maxArea" inputmode="decimal" placeholder="제한 없음" value="${esc(values.maxArea||'')}" autocomplete="off"></label><label class="area-unit"><span>면적 단위</span><select name="areaUnit"><option value="pyeong" ${unit==='pyeong'?'selected':''}>평</option><option value="m2" ${unit==='m2'?'selected':''}>㎡</option></select></label></div><p class="criteria-help" data-area-help>${rentAreaHelp(values)}</p></fieldset>
+  <fieldset class="criteria-rent"><legend>임대 조건 <small>선택</small></legend><div class="rent-criteria-grid"><label><span>거래 유형</span><select name="dealType"><option value="전세" ${values.dealType==='전세'?'selected':''}>전세</option><option value="월세" ${values.dealType==='월세'?'selected':''}>월세</option><option value="" ${!values.dealType?'selected':''}>전체</option></select></label><label><span>최대 보증금</span><div class="amount-wrap"><input name="maxDeposit" inputmode="numeric" placeholder="제한 없음" value="${esc(values.maxDeposit??'')}" autocomplete="off"><span>만원</span></div></label><label><span>최대 월세</span><div class="amount-wrap"><input name="maxMonthly" inputmode="numeric" placeholder="제한 없음" value="${esc(values.maxMonthly??'')}" autocomplete="off"><span>만원</span></div></label></div><p class="criteria-help">보증금·월세는 만원 단위로 입력해요. 비워두면 제한 없음.</p></fieldset>
+  <fieldset class="criteria-sort"><legend>정렬 <small>선택</small></legend><div class="zone-choices auction-pill-choices">${[['deposit','보증금 낮은 순'],['rent','월세 낮은 순'],['area','면적 넓은 순'],['recent','최근 수집 순']].map(([value,label])=>`<label><input name="rentSort" type="radio" value="${value}" ${(values.rentSort||'deposit')===value?'checked':''}><span>${label}</span></label>`).join('')}</div></fieldset>
+  <label class="input-label" for="rent-query">검색어 <small>동·매물 특징·매물번호</small></label><div class="amount-wrap"><input id="rent-query" name="rentQuery" type="search" maxlength="80" placeholder="예: 성수동 사무실" value="${esc(values.rentQuery||'')}" autocomplete="off"></div>`;
+}
+export function readRentCriteriaFields(root) {
+  return {minArea:root.querySelector('[name="minArea"]').value.trim(),maxArea:root.querySelector('[name="maxArea"]').value.trim(),
+    areaUnit:root.querySelector('[name="areaUnit"]').value,
+    dealType:root.querySelector('[name="dealType"]')?.value||'',
+    maxDeposit:(root.querySelector('[name="maxDeposit"]')?.value||'').trim(),
+    maxMonthly:(root.querySelector('[name="maxMonthly"]')?.value||'').trim(),
+    rentSort:root.querySelector('[name="rentSort"]:checked')?.value||'deposit',
+    rentQuery:(root.querySelector('[name="rentQuery"]')?.value||'').trim()};
+}
+export function rentAreaHelp(values) {
+  const range=parseAreaRange(values.minArea,values.maxArea,values.areaUnit||'pyeong');
+  if(!range.ok)return range.message;
+  const converted=values.areaUnit==='pyeong'&&(range.minAreaM2!=null||range.maxAreaM2!=null)?`약 ${areaRangeLabel(range.minAreaM2,range.maxAreaM2)} · `:'';
+  return `${converted}전용면적 우선, 없으면 연면적·대지면적 기준 · 1평 ≈ 3.3058㎡`;
+}

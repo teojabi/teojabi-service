@@ -139,8 +139,8 @@ Authorization: Bearer tj_live_<prefix>_<secret>
 2. 운영 Supabase에 `20270102_naver_rent.sql`, `20270102_agent_search_rentals.sql`, `20270102_agent_search_listings.sql`, `20270102_agent_api_keys.sql` 적용(운영 DB 변경은 승인 절차에 따름).
 3. `Deploy Supabase Functions` 워크플로(또는 수동 `supabase functions deploy data`)로 `data` 함수 배포.
 4. `backend` 배포(에이전트 API·API 키 발급 API).
-5. `frontend` 배포(`rent.html`, `rent.mjs`, `agent.html`, 홈 링크).
-6. `https://teojabi.com/rent.html`에서 임대 매물 화면 및 공개 `/api/rentals` Edge 경로 확인.
+5. `frontend` 배포(`index.html`, `app.mjs`, `explore.mjs`, `quick-filters.mjs`, `criteria-ui.mjs`, `agent.html`). 임대는 별도 페이지 없이 기존 `건물 찾기`의 `매물` → 거래 유형 `매매/임대` 선택과 같은 결과·상세 화면을 사용한다.
+6. `https://teojabi.com/`의 `매물` → `임대` 검색 및 결과 상세, 공개 `/api/rentals` Edge 경로 확인.
 7. `https://teojabi.com/agent.html`에서 로그인 → 키 발급 → MCP `tools/call(search_rentals)` 확인.
 
 ## 5. 보안 점검 결과

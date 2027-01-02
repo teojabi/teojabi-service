@@ -20,6 +20,29 @@ import { createScoreCard } from './score-ui.mjs';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dday=value=>{if(!value)return '';const t=new Date(String(value)+'T00:00:00');if(!Number.isFinite(t.getTime()))return '';const n=Math.ceil((t-Date.now())/86400000);return n>=0?`D-${n}`:'기일 지남';};
 const money=value=>value>0?`${(value/1e8).toLocaleString('ko-KR',{maximumFractionDigits:3})}억원`:'가격 확인 중';
+const rentMoney=(value,empty='—')=>{
+  const n=Number(value);if(!Number.isFinite(n)||n<=0)return empty;const won=Math.round(n);
+  if(won>=100000000){const eok=Math.floor(won/100000000),rest=won%100000000;if(!rest)return `${eok}억원`;if(rest<10000)return `${eok}억 ${rest.toLocaleString('ko-KR')}원`;return `${eok}억 ${Math.floor(rest/10000).toLocaleString('ko-KR')}만원`;}
+  if(won>=10000)return `${Math.floor(won/10000).toLocaleString('ko-KR')}만원`;
+  return `${won.toLocaleString('ko-KR')}원`;
+};
+const rentToListing=row=>{
+  const id=String(row.id||`rental:${row.source_id||''}`);
+  const num=value=>{if(value==null||value==='')return null;const n=Number(value);return Number.isFinite(n)?n:null;};
+  const lat=num(row.lat),lng=num(row.lng);
+  const dealType=row.deal_type==='전세'?'전세':'월세';
+  const depositWon=num(row.deposit_won)||0,monthlyRentWon=num(row.monthly_rent_won)||0,managementFeeWon=num(row.management_fee_won)||0;
+  return {id,source:'rental',sourceId:String(row.source_id||''),cohort:'rental',
+    district:row.district||'',neighborhood:row.neighborhood||'',address:row.address||'',
+    description:row.description||'',floorInfo:row.floor_info||'',pnu:/^\d{19}$/.test(String(row.pnu||''))?row.pnu:null,
+    position:lat!=null&&lng!=null?{lat,lng}:null,
+    priceWon:depositWon||monthlyRentWon||null,areaM2:num(row.area_m2),floorAreaM2:num(row.floor_area_m2),landAreaM2:num(row.land_area_m2),exclusiveAreaM2:num(row.exclusive_area_m2),
+    kind:'building',kindConfirmed:true,locationStatus:'pin-estimated',
+    zoning:{status:'missing',groups:[],entries:[]},development:null,nearbyTransactions:{status:'unavailable',cases:[]},groupKey:id,
+    rental:{dealType,depositWon,monthlyRentWon,managementFeeWon,
+      depositDisplay:row.deposit_display||rentMoney(depositWon,'없음'),monthlyRentDisplay:row.monthly_rent_display||rentMoney(monthlyRentWon,'없음'),managementFeeDisplay:row.management_fee_display||rentMoney(managementFeeWon,''),
+      exclusiveAreaM2:num(row.exclusive_area_m2),landAreaM2:num(row.land_area_m2),floorAreaM2:num(row.floor_area_m2),areaBasis:row.area_basis||'',addressPrecision:row.address_precision||'neighborhood',updatedAt:row.updated_at||row.retrieved_at||row.updated_at||null}};
+};
 // 경매·공매 표기는 소수점 1자리까지.
 const money1=value=>value>0?`${(value/1e8).toLocaleString('ko-KR',{maximumFractionDigits:1})}억원`:'가격 확인 중';
 const area=areaMarkup;
@@ -255,7 +278,7 @@ export function mountExplorer(root,{conditions,onEdit,onConditionsChange,onAnaly
   const wantRedevelop=location.hash==='#redevelop'||new URLSearchParams(location.hash.slice(1)).has('redevelop');
   const picksOnlyMode=Boolean(picksOnly);
   const abort=new AbortController();let disposed=false,version=0,detailVersion=0,closeStreet,closeStreetPreview,closeContext,closeRecords,closeLand,closeCommercial,closeSurrounding;
-  let result=null,selected=null,detail=null,parcel=null,limit=5,bounds=conditions?.bounds||null,query='',sort=['price','price-desc','area','ppp'].includes(conditions?.sort)?conditions.sort:'price',mapView=null;
+  let result=null,selected=null,detail=null,parcel=null,limit=5,rentPage=1,rentGroups=[],bounds=conditions?.bounds||null,query='',sort=(conditions?.tradeType==='rent'?['deposit','rent','area','recent'].includes(conditions?.sort):['price','price-desc','area','ppp'].includes(conditions?.sort))?conditions.sort:(conditions?.tradeType==='rent'?'deposit':'price'),mapView=null;
   const catalogLimitCap=()=>member.user?.role==='ADMIN'?500:100;
   let assistantResult=assistant&&Array.isArray(assistant.groups)?assistant:null;
   let alertIds=Array.isArray(initialIds)?initialIds.filter(Boolean):[];
@@ -265,8 +288,8 @@ export function mountExplorer(root,{conditions,onEdit,onConditionsChange,onAnaly
   if(source==='auction')limit=100;
   if(initialSource==='onbid')auctionFilters.listingSource='onbid';
   let auctionPage=1,auctionLoaded=0;
-  let criteria={purpose:conditions?.purpose||null,minArea:conditions?.minArea||'',maxArea:conditions?.maxArea||'',areaUnit:conditions?.areaUnit||'pyeong',zones:conditions?.zones||[],minAreaM2:conditions?.minAreaM2??null,maxAreaM2:conditions?.maxAreaM2??null,stationName:conditions?.stationName||'',maxDistanceM:conditions?.maxDistanceM??null,auction:conditions?.auction||null,...BUILD_DEFAULTS,...(validateBuildCriteria(conditions||{}).value||{})};
-  const defaultTitle=()=>source==='assistant'?'AI 비서 결과':source==='favorites'?'찜한 매물':source==='alert'?'알림 매물':source==='auction'?(auctionFilters.listingSource==='onbid'?'공매 물건':auctionFilters.listingSource==='both'?'경매·공매 물건':'경매 물건'):conditions?'내 조건으로 살펴보기':'지도에서 매물 살펴보기';
+  let criteria={tradeType:conditions?.tradeType==='rent'?'rent':'sale',dealType:conditions?.dealType||'',maxDeposit:conditions?.maxDeposit||'',maxMonthly:conditions?.maxMonthly||'',maxDepositWon:conditions?.maxDepositWon??null,maxMonthlyRentWon:conditions?.maxMonthlyRentWon??null,rentSort:conditions?.rentSort||conditions?.sort||'deposit',rentQuery:conditions?.rentQuery||'',purpose:conditions?.purpose||null,minArea:conditions?.minArea||'',maxArea:conditions?.maxArea||'',areaUnit:conditions?.areaUnit||'pyeong',zones:conditions?.zones||[],minAreaM2:conditions?.minAreaM2??null,maxAreaM2:conditions?.maxAreaM2??null,stationName:conditions?.stationName||'',maxDistanceM:conditions?.maxDistanceM??null,auction:conditions?.auction||null,...BUILD_DEFAULTS,...(validateBuildCriteria(conditions||{}).value||{})};
+  const defaultTitle=()=>source==='assistant'?'AI 비서 결과':source==='favorites'?'찜한 매물':source==='alert'?'알림 매물':source==='auction'?(auctionFilters.listingSource==='onbid'?'공매 물건':auctionFilters.listingSource==='both'?'경매·공매 물건':'경매 물건'):conditions?(conditions.tradeType==='rent'?'임대 매물':'내 조건으로 살펴보기'):'지도에서 매물 살펴보기';
   const title=initialHeading||defaultTitle();
   let pageHeading=initialHeading||null;
   root.innerHTML=`<section class="explore-page"><div class="result-head"><div><span class="eyebrow">EXPLORE TEOJABI</span><h1>${title}</h1></div><button class="outline" data-explore="back-conditions" hidden>내 조건으로 보기</button><button class="outline" data-explore="edit">검색 조건 바꾸기</button></div>
@@ -445,7 +468,18 @@ export function mountExplorer(root,{conditions,onEdit,onConditionsChange,onAnaly
     const purpose=PURPOSES.find(p=>p.id===criteria.purpose);$('#purpose-guide').hidden=!purpose;$('#purpose-guide').textContent=purpose?`${purpose.label} · ${purpose.guide}`:'';
     $('[name=sort]').closest('label').querySelector('span').textContent=criteria.preferTourism?'특화구역 우선 후 정렬':'정렬';
   };
-  const currentConditions=()=>({...conditions,...criteria,budgetWon:conditions?.budgetWon??null,districts:conditions?.districts||[],bounds,query,sort});
+  const currentConditions=()=>({...conditions,...criteria,budgetWon:conditions?.budgetWon??null,districts:conditions?.districts||[],bounds,query,sort,tradeType:criteria.tradeType=== 'rent'||conditions?.tradeType==='rent'?'rent':'sale'});
+  const syncSortOptions=()=>{
+    const select=$('[name=sort]');if(!select)return;
+    const rent=conditions?.tradeType==='rent'||criteria.tradeType==='rent';
+    const mode=rent?'rent':'sale';
+    if(select.dataset.mode!==mode){
+      const values=rent?[['deposit','보증금 낮은 순'],['rent','월세 낮은 순'],['area','면적 넓은 순'],['recent','최근 수집 순']]:[['price','가격 낮은 순'],['price-desc','가격 높은 순'],['ppp','평당가 낮은 순'],['area','면적 넓은 순']];
+      select.innerHTML=values.map(([value,label])=>`<option value="${value}">${label}</option>`).join('');
+      select.dataset.mode=mode;
+    }
+    if([...select.options].some(option=>option.value===sort))select.value=sort;
+  };
   // 경매 전용 탭과 관심 조건(빠른 조건·편집기)을 같은 값으로 맞춘다.
   const syncAuctionFiltersFromCondition=()=>{
     const a=criteria.auction||{};
@@ -538,6 +572,11 @@ export function mountExplorer(root,{conditions,onEdit,onConditionsChange,onAnaly
     const row=group.representative;
     return `<article class="property-card${group.listings.some(r=>r.id===selected)?' selected':''}" data-card-id="${esc(row.id)}"><button class="property-select" data-explore="detail" data-id="${esc(row.id)}" aria-label="${esc(rowTitle(row))} ${money(row.priceWon)} 상세 보기"><div class="property-location"><span>${esc(rowTitle(row))}</span>${row.cohort==='auction'?'<em class="pick-badge auction-badge">경매</em>':row.cohort==='onbid'?'<em class="pick-badge onbid-badge">공매</em>':'<em class="pick-badge origin-naver">네이버 매물</em>'}${member.get('favorite',row.id)?'<em class="pick-badge favorite-badge">♥ 찜한 물건</em>':''}</div><h2>${money(row.priceWon)}${pricePerAreaMarkup(row.priceWon,row.areaM2)}</h2><div class="area-pair"><span>대지 <b>${area(row.areaM2)}</b></span><span>연면적 <b>${area(row.floorAreaM2)}</b></span></div><p class="property-zoning">${esc(row.zoning?.groups?.length?row.zoning.groups.join(' · '):'용도지역 미확인')}</p><p class="property-description">${esc(row.description||'매물 설명이 기재되지 않았어요.')}</p><span class="property-link">상세 보기 <span aria-hidden="true">↗</span></span></button></article>`;
   }
+  function rentCard(group) {
+    const row=group.representative,r=row.rental||{};
+    const title=r.dealType==='월세'?`보증금 ${esc(r.depositDisplay||rentMoney(r.depositWon))} / 월세 ${esc(r.monthlyRentDisplay||rentMoney(r.monthlyRentWon))}`:`전세 ${esc(r.depositDisplay||rentMoney(r.depositWon))}`;
+    return `<article class="property-card rental-card${selected===row.id?' selected':''}" data-card-id="${esc(row.id)}"><button class="property-select" data-explore="detail" data-id="${esc(row.id)}" aria-label="${esc(rowTitle(row))} ${esc(title)} 상세 보기"><div class="property-location"><span>${esc(rowTitle(row))}</span><em class="pick-badge rental-badge">임대</em>${member.get('favorite',row.id)?'<em class="pick-badge favorite-badge">♥ 찜한 물건</em>':''}</div><h2>${title}</h2><div class="area-pair"><span>전용 <b>${area(r.exclusiveAreaM2)}</b></span><span>연면적 <b>${area(r.floorAreaM2)}</b></span></div><p class="property-zoning">${esc(r.dealType)} · 관리비 ${esc(r.managementFeeDisplay||rentMoney(r.managementFeeWon,'정보 없음'))}</p><p class="property-description">${esc(row.description||'매물 설명이 기재되지 않았어요.')}</p><span class="property-link">상세 보기 <span aria-hidden="true">↗</span></span></button></article>`;
+  }
   // 경매 물건 카드: 건물찾기 카드와 같은 골격에 경매 사실정보(감정가·최저가·기일·유찰)를 담는다.
   function auctionCard(group) {
     const money=money1;
@@ -609,8 +648,9 @@ export function mountExplorer(root,{conditions,onEdit,onConditionsChange,onAnaly
     const favoritesMode=source==='favorites',assistantMode=source==='assistant',auctionMode=source==='auction';
     const picksView=showAllPicks&&pickGroups&&!favoritesMode&&!assistantMode&&!auctionMode;
     const renderGroups=picksView?pickGroups:mapGroups();
-    const renderCard=group=>['auction','onbid'].includes(group.representative.cohort)?auctionCard(group):card(group);
-    $('#listing-list').innerHTML=renderGroups.map(renderCard).join('')||(favoritesMode?'<div class="empty"><h2>찜한 매물이 없어요.</h2><p>마음에 드는 매물을 ♡ 찜하면 여기에서 한 번에 볼 수 있어요.</p></div>':auctionMode?'<div class="empty"><h2>조건에 맞는 경매 물건이 없어요.</h2><p>지역·용도·최저가·유찰 조건을 바꿔 다시 찾아보세요.</p></div>':'<div class="empty"><h2>조건에 맞는 매물이 없어요.</h2><p>주소·면적·지도 범위를 바꾸거나 예산과 지역을 다시 선택해 주세요.</p></div>');
+    const rentalMode=Boolean(result?.rental)||conditions?.tradeType==='rent'||criteria?.tradeType==='rent';
+    const renderCard=group=>['auction','onbid'].includes(group.representative.cohort)?auctionCard(group):group.representative.cohort==='rental'?rentCard(group):card(group);
+    $('#listing-list').innerHTML=renderGroups.map(renderCard).join('')||(favoritesMode?'<div class="empty"><h2>찜한 매물이 없어요.</h2><p>마음에 드는 매물을 ♡ 찜하면 여기에서 한 번에 볼 수 있어요.</p></div>':auctionMode?'<div class="empty"><h2>조건에 맞는 경매 물건이 없어요.</h2><p>지역·용도·최저가·유찰 조건을 바꿔 다시 찾아보세요.</p></div>':rentalMode?'<div class="empty"><h2>조건에 맞는 임대 매물이 없어요.</h2><p>지역·전세·월세·보증금·월세 조건을 바꿔 다시 찾아보세요.</p></div>':'<div class="empty"><h2>조건에 맞는 매물이 없어요.</h2><p>주소·면적·지도 범위를 바꾸거나 예산과 지역을 다시 선택해 주세요.</p></div>');
     if(auctionMode){
       const src=auctionFilters.listingSource,isBoth=src==='both',onbidMode=src==='onbid';
       const label=isBoth?'경매·공매':onbidMode?'공매':'경매';
@@ -642,6 +682,12 @@ export function mountExplorer(root,{conditions,onEdit,onConditionsChange,onAnaly
       $('[data-explore="more"]').hidden=true;
       $('#explore-foot').textContent='';
       $('#bounds-chip').innerHTML='';
+    } else if(rentalMode){
+      $('#result-count').textContent=`임대 매물 ${result.totalParcels.toLocaleString('ko-KR')}건 · ${result.groups.length}개 표시`;
+      $('[data-explore="more"]').hidden=!result.hasMore;
+      $('[data-explore="more"]').textContent='임대 매물 더 보기';
+      $('#explore-foot').textContent=`외부 수집 임대 매물 · ${date(result.observedAt)} 기준 · 주소는 동 단위, 위치는 추정 좌표 · 실제 계약 전 현장 확인이 필요합니다.`;
+      $('#bounds-chip').innerHTML='';
     } else {
       let countText=`${result.totalParcels.toLocaleString('ko-KR')}개 매물`;
       if(result.auctionTotal)countText+=` · 경매 ${result.auctionTotal.toLocaleString('ko-KR')}건 포함`;
@@ -656,6 +702,7 @@ export function mountExplorer(root,{conditions,onEdit,onConditionsChange,onAnaly
     for(const cardEl of root.querySelectorAll('[data-card-id]')){
       const id=cardEl.dataset.cardId;
       const rep=renderGroups.find(group=>group.representative.id===id)?.representative;
+      if(rep?.cohort==='rental')continue;
       if(rep?.cohort==='auction'||rep?.cohort==='onbid'){
         const saved=Boolean(member.get('favorite',id));
         cardEl.insertAdjacentHTML('beforeend',`<div class="property-actions"><button class="outline" data-explore="compare-toggle" data-id="${esc(id)}" aria-pressed="${compared.has(id)}">${compared.has(id)?'✓ 비교 선택됨':'＋ 비교'}</button><button class="outline" data-explore="favorite" data-id="${esc(id)}" aria-pressed="${saved}">${saved?'♥ 찜함':'♡ 찜'}</button></div>`);
@@ -671,7 +718,7 @@ export function mountExplorer(root,{conditions,onEdit,onConditionsChange,onAnaly
       }
     }
     drawCompare();
-    if(favoritesMode||assistantMode||picksView){$('.search-suggestions').replaceChildren();return;}
+    if(favoritesMode||assistantMode||picksView||rentalMode){$('.search-suggestions').replaceChildren();return;}
     $('.search-suggestions').innerHTML=result.suggestions?.length?`<b>${result.totalParcels>20?`${result.totalParcels.toLocaleString('ko-KR')}개 · 좁혀보기`:result.totalParcels===0?'0개 · 넓혀보기':`${result.totalParcels}개 · 넓혀보기`}</b><div class="suggestion-chip-row">${result.suggestions.map((s,i)=>`<button class="outline suggestion-chip" data-explore="suggestion" data-index="${i}" title="${esc(s.label)}" ${$('.explore-list').getAttribute('aria-busy')==='true'?'disabled':''}><span>${esc(compactSuggestionLabel(s.label))}</span><strong>${s.count.toLocaleString('ko-KR')}개</strong></button>`).join('')}</div>`:'';
     if(!result.suggestions?.length&&(result.totalParcels>20||result.totalParcels<5))$('.search-suggestions').innerHTML=`<b>${result.totalParcels>20?'매물이 많아요':'조건이 좁아요'}</b><div class="suggestion-chip-row"><button class="outline suggestion-chip" data-explore="edit"><span>조건 직접 조정</span></button></div>`;
     const suggestions=$('.search-suggestions');
@@ -733,12 +780,57 @@ export function mountExplorer(root,{conditions,onEdit,onConditionsChange,onAnaly
     if(map?.setGroups)map.setGroups([],null,false);
     const list=$('.explore-list');if(list)list.removeAttribute('aria-busy');
   }
+  async function loadRentals({fit=true,append=false}={}) {
+    if(!append){rentPage=1;rentGroups=[];}
+    const current=++version;
+    const rentSort=['deposit','rent','area','recent'].includes(sort)?sort:(criteria.rentSort||'deposit');
+    sort=rentSort;syncSortOptions();
+    const params=new URLSearchParams({page:String(rentPage),size:'20',sort:rentSort});
+    const districts=conditions?.districts||[];
+    if(districts.length)params.set('districts',districts.join(','));
+    const neighborhoods=conditions?.neighborhoods||[];
+    if(neighborhoods.length===1)params.set('dong',neighborhoods[0]);
+    const dealType=criteria.dealType||conditions?.dealType||'';
+    if(dealType)params.set('deal_type',dealType);
+    const maxDeposit=criteria.maxDepositWon??conditions?.maxDepositWon??null;
+    if(maxDeposit!=null)params.set('max_deposit_won',String(maxDeposit));
+    const maxMonthly=criteria.maxMonthlyRentWon??conditions?.maxMonthlyRentWon??null;
+    if(maxMonthly!=null)params.set('max_monthly_rent_won',String(maxMonthly));
+    if(criteria.minAreaM2!=null)params.set('min_area_m2',String(criteria.minAreaM2));
+    if(criteria.maxAreaM2!=null)params.set('max_area_m2',String(criteria.maxAreaM2));
+    const q=String(criteria.rentQuery||query||'').trim();
+    if(q)params.set('q',q);
+    $('#result-count').textContent='조건에 맞는 임대 매물을 불러오고 있어요.';
+    $('.explore-list').setAttribute('aria-busy','true');
+    $('.search-suggestions').replaceChildren();
+    try {
+      const response=await apiFetch(`/api/rentals?${params}`,{signal:abort.signal});
+      if(response.status===429){const d=await response.json().catch(()=>null);if(!disposed&&current===version)renderRateLimited(d?.message);return;}
+      const data=await response.json().catch(()=>null);
+      if(!response.ok||!data||data.status!=='ready')throw new Error(data?.message||'임대 매물을 불러오지 못했습니다.');
+      if(disposed||current!==version)return;
+      const groups=(Array.isArray(data.rows)?data.rows:[]).map(rentToListing).map(row=>({key:row.id,pnu:row.pnu,representative:row,listings:[row]}));
+      rentGroups=append?rentGroups.concat(groups):groups;
+      result={status:'ready',rental:true,groups:rentGroups,totalParcels:Number(data.total)||0,totalListings:Number(data.total)||0,hasMore:Boolean(data.has_more),observedAt:data.retrieved_at||data.updated_at||null,freshness:data.freshness_status||'unknown',page:Number(data.page)||rentPage,missingFavorites:[]};
+      $('.explore-list').removeAttribute('aria-busy');drawCards();map.setGroups(showAllPicks?(pickGroups||[]):mapGroups(),selected,fit);
+      if(initialId){const id=initialId;initialId=null;openDetail(id);}
+    } catch(error) {
+      if(disposed||current!==version)return;
+      result=null;map.setGroups([],null,false);closeDetail(false);
+      $('#result-count').textContent='임대 매물을 확인하지 못했어요.';
+      $('#listing-list').innerHTML=`<div class="empty"><h2>임대 매물을 불러오지 못했어요.</h2><p>연결 상태를 확인하고 다시 시도해 주세요.</p><button class="outline" data-explore="retry">다시 불러오기</button></div>`;
+      $('[data-explore="more"]').hidden=true;
+    } finally {if(!disposed&&current===version)$('.explore-list').removeAttribute('aria-busy');}
+  }
   async function load({fit=true}={}) {
     clearTimeout(loadTimer);
     if(source==='assistant')return loadAssistant();
     if(source==='favorites')return loadFavorites({fit});
     if(source==='alert')return loadAlertItems(alertIds,{fit});
     if(source==='auction')return loadAuctions({fit});
+    if(conditions?.tradeType==='rent'||criteria.tradeType==='rent')return loadRentals({fit});
+    if(!['price','price-desc','area','ppp'].includes(sort))sort='price';
+    syncSortOptions();
     quickFilters.setRemembered(onConditionsChange?.(currentConditions())!==false);
     const current=++version;const params=new URLSearchParams({limit,sort});if(source==='conditions')params.set('cohort','curated');
     if(conditions?.budgetWon)params.set('budgetWon',conditions.budgetWon);conditions?.districts?.forEach(d=>params.append('district',d));conditions?.neighborhoods?.forEach(n=>params.append('neighborhood',n));
@@ -984,9 +1076,25 @@ export function mountExplorer(root,{conditions,onEdit,onConditionsChange,onAnaly
     if(result)drawCards();body.scrollTop=listScrollTop;if(updateUrl)history.replaceState(null,'',location.pathname+location.search);
     if(previousId&&restoreFocus)root.querySelector(`[data-card-id="${CSS.escape(previousId)}"] .property-select`)?.focus({preventScroll:true});
   }
+  function renderRentDetail(row) {
+    const r=row.rental||{};
+    const monthTitle=r.dealType==='월세'?`보증금 ${esc(r.depositDisplay||rentMoney(r.depositWon))} / 월세 ${esc(r.monthlyRentDisplay||rentMoney(r.monthlyRentWon))}`:`전세 ${esc(r.depositDisplay||rentMoney(r.depositWon))}`;
+    const fact=(label,value)=>`<div><span>${label}</span><strong class="detail-text">${value}</strong></div>`;
+    const facts=[fact('보증금',esc(r.depositDisplay||rentMoney(r.depositWon,'없음'))),r.dealType==='월세'?fact('월세',esc(r.monthlyRentDisplay||rentMoney(r.monthlyRentWon,'없음'))):'',fact('관리비',esc(r.managementFeeDisplay||rentMoney(r.managementFeeWon,'정보 없음'))),fact('전용면적',area(r.exclusiveAreaM2)),fact('연면적',area(r.floorAreaM2)),fact('대지면적',area(r.landAreaM2))].join('');
+    $('#listing-detail').innerHTML=`<div class="detail-top"><button type="button" class="detail-back" data-explore="back-list">← 매물 목록</button><button class="detail-close" data-explore="close" aria-label="임대 매물 상세 닫기">×</button></div>
+      <div class="detail-content"><p class="detail-location">${esc(rowTitle(row))}<em class="pick-badge detail-pick-badge rental-badge">임대</em></p><h2 tabindex="-1" id="detail-title">${monthTitle}</h2>
+      <p class="detail-listing-number">매물번호 ${esc(row.sourceId||'')}</p>
+      <div class="detail-areas">${facts}</div>
+      <nav class="detail-shortcuts" aria-label="상세 내용 이동"><button data-explore="section" data-section="property-rental">임대 조건</button><button data-explore="section" data-section="property-description">매물 설명</button><button data-explore="section" data-section="property-parcel">위치</button></nav>
+      <section class="detail-section" id="property-rental"><h3>임대 조건</h3><dl class="auction-facts"><dt>거래 유형</dt><dd>${esc(r.dealType)}</dd><dt>보증금</dt><dd>${esc(r.depositDisplay||rentMoney(r.depositWon,'없음'))}</dd>${r.dealType==='월세'?`<dt>월세</dt><dd>${esc(r.monthlyRentDisplay||rentMoney(r.monthlyRentWon,'없음'))}</dd>`:''}<dt>관리비</dt><dd>${esc(r.managementFeeDisplay||rentMoney(r.managementFeeWon,'정보 없음'))}</dd><dt>층</dt><dd>${esc(normalizeFloorScale(row.floorInfo)||'—')}</dd></dl><p class="case-note">외부 수집 임대 매물 정보이며, 실제 계약 조건은 원문과 현장에서 확인해야 합니다.</p></section>
+      <section class="detail-section" id="property-description"><h3>매물 설명</h3>${row.description?`<p class="listing-description">${esc(row.description)}</p>`:'<p class="listing-description">등록된 설명이 없습니다.</p>'}</section>
+      <section class="detail-section" id="property-parcel"><h3>위치</h3><p>${esc(row.address||rowTitle(row))}</p><p class="case-note">주소는 동 단위이며 위치는 추정 좌표입니다. 계약 전 공식 자료와 현장 확인이 필요합니다.</p></section>
+      <p class="detail-bottom-note">임대 매물은 외부 수집 정보로 실제 거래 전 공식 등기·현장 확인이 필요합니다.</p></div>`;
+  }
   function renderDetail() {
     if(!detail)return;
     const row=detail.listing;
+    if(row.cohort==='rental'){renderRentDetail(row);return;}
     // 비서 결과는 origin을 직접 갖고, 선별 카탈로그는 매물번호(teojabiNo)로 터잡이 매물을 구분한다.
     const origin=row.origin||'naver';
     const originBadge='<em class="pick-badge detail-pick-badge origin-naver">네이버 매물</em>';
@@ -1201,6 +1309,15 @@ export function mountExplorer(root,{conditions,onEdit,onConditionsChange,onAnaly
     $('#listing-detail').innerHTML='<div class="detail-top"><button type="button" class="detail-back" data-explore="back-list">← 매물 목록</button><span>불러오는 중</span><button class="detail-close" data-explore="close" aria-label="매물 상세 닫기">×</button></div>';
     map.parcel(null);if(result)drawCards();
     try {
+      const fromResult=findGroupRow(id)||(compared.has(id)?compared.get(id):null);
+      if(fromResult?.cohort==='rental'){
+        detail={listing:fromResult};renderDetail();
+        logEvent('view_detail',{source:'rental',usage:fromResult.rental?.dealType||'',district:fromResult.district||'',priceWon:fromResult.priceWon||null,address:fromResult.address||''},fromResult.id);
+        map.select(fromResult);
+        $('#detail-title')?.focus({preventScroll:true});
+        if(updateUrl)history.pushState(null,'',`#listing=${encodeURIComponent(id)}`);
+        return;
+      }
       // 비서가 찾은 매물은 비서 결과의 정보(용도지역 포함)로 바로 상세를 구성한다.
       const fromAssistant=assistantResult?.groups?.find(group=>group.representative.id===id)?.representative;
       let data;
@@ -1363,7 +1480,7 @@ export function mountExplorer(root,{conditions,onEdit,onConditionsChange,onAnaly
       case 'retry-detail':openDetail(selected);break;
       case 'back-list':setSheet(true);closeDetail();break;
       case 'close':closeDetail();break;
-        case 'more':if(source==='assistant'){assistantShown+=5;drawCards();map.setGroups(showAllPicks?(pickGroups||[]):mapGroups(),selected,true);}else if(source==='auction'){loadAuctions({fit:false,append:true});}else{limit=Math.min(catalogLimitCap(),limit+20);load({fit:false});}break;
+        case 'more':if(source==='assistant'){assistantShown+=5;drawCards();map.setGroups(showAllPicks?(pickGroups||[]):mapGroups(),selected,true);}else if(source==='auction'){loadAuctions({fit:false,append:true});}else if(result?.rental||conditions?.tradeType==='rent'||criteria.tradeType==='rent'){rentPage+=1;loadRentals({fit:false,append:true});}else{limit=Math.min(catalogLimitCap(),limit+20);load({fit:false});}break;
       case 'retry':load();break;
       case 'pane':$('.explore-board').dataset.pane=button.dataset.value;root.querySelectorAll('[data-explore="pane"]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));break;
       case 'search-map':if(mapView){bounds=mapView.bounds;limit=5;closeDetail();load({fit:false});}break;

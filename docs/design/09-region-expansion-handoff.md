@@ -32,10 +32,11 @@
   - 임대 응답: `id=rental:<매물번호>`, `deal_type`, `deposit_won/monthly_rent_won/management_fee_won` + `*_display`, 면적, `address`(동 단위), `address_precision=neighborhood`, `lat`,`lng`, `location_status=pin-estimated`, `source=external_listing`, `freshness_status`(72시간), `provenance`.
   - 임대는 `삭제후보` 제외, `유지`/`신규`만 반환. `save_to_favorites`는 현재 임대 ID 미지원(매매·경매·공매만).
 - 웹:
-  - `frontend/rent.html`, `frontend/rent.mjs`, `frontend/rent.css` 신규. 공개 Edge `/api/rentals` 호출, 자치구·거래유형·보증금·월세·면적·검색어·정렬·더 보기.
+  - 임대는 별도 페이지를 두지 않고 기존 `건물 찾기`에 통합했다. 홈 상단 네비는 `매물` 하나이며, 거래 유형에서 `매매`/`임대`를 선택한다.
+  - 임대 검색은 기존 결과 화면(`explore.mjs`)과 상세 패널을 그대로 사용한다. 공개 Edge `/api/rentals` 호출, 자치구·동·거래유형·보증금·월세·전용면적·검색어·정렬·더 보기 지원.
+  - 빠른 조건(`quick-filters.mjs`)에서 `거래 유형`과 `임대 조건`을 바꿀 수 있다.
   - `frontend/api-client.mjs`에서 `/api/rentals`를 `CORE_API_BASE`(Edge data)로 라우팅.
-  - 홈(`index.html`)에 `임대 매물` 네비·버튼 추가, `agent.html`·`about.html`에 `search_rentals` 안내 추가.
-  - `frontend/agent.html`에 임대 REST 예시 추가.
+  - `agent.html`·`about.html`에 `search_rentals` 안내 추가, 임대 REST 예시 추가.
 
 ### 기타
 - 관광특구/zone flags는 서울 중심 데이터(`parcel_zone_flags`, `tourist_special_zones`). 경기도 확장 시 별도 데이터 필요.
@@ -68,7 +69,7 @@
    - `backend/src/agent/agent.service.ts` / `supabase/functions/data/index.ts`: 도구 description·OpenAPI·`llms.txt`가 "서울"로 명시됨. `save_to_favorites`는 매매만.
    - `backend/src/discovery/discovery.validation.ts`: 조건 저장 자치구 목록 25개, `naver-rent` 키 미지원.
 7. 프론트엔드
-   - `frontend/rent.mjs`의 `DISTRICTS` 25개 하드코딩.
+   - `frontend/app.mjs`·`criteria-ui.mjs`·`explore.mjs`·`quick-filters.mjs`의 임대 조건과 `DISTRICTS` 25개 하드코딩(임대 검색도 같은 자치구 목록 사용).
    - `frontend/policy.mjs`의 `DISTRICTS`, `beta-service/catalog.mjs`(정적 스냅샷 카탈로그), `frontend/app.mjs`/`explore.mjs`의 검색 UI·지도 범위가 서울 전제.
    - 메인 검색(`index.html`/`app.mjs`/`explore.mjs`)은 현재 다른 에이전트가 수정 중인 파일이므로 충돌 주의.
    - `frontend/api-client.mjs`, `runtime-config.mjs` 경로 매핑은 지역 무관.
@@ -92,13 +93,13 @@
 4. **API·화면 확장**
    - RPC `p_districts` 상한 확대(예: 100~200) 및 지역 필터 추가, `서울` 문구를 `서울·경기도`로 갱신.
    - 에이전트 도구·OpenAPI·REST·`agent.html`·`about.html`·`index.html` 문구 갱신.
-   - `rent.mjs` 자치구 목록을 경기도 시군구까지 확장(또는 `시도` 선택 + 시군구 연동).
+   - `app.mjs`·`criteria-ui.mjs`·`explore.mjs`·`quick-filters.mjs`의 임대 조건과 자치구 목록을 경기도 시군구까지 확장(또는 `시도` 선택 + 시군구 연동).
    - 메인 검색은 다른 트랙에서 정적 스냅샷/지도·카탈로그와 함께 별도 작업. 현재 `frontend/app.mjs` 등은 동시 수정 중이므로 그대로 덮어쓰지 말 것.
 5. **검증·배포**
    - 로컬 DB와 Supabase 스키마 비교, `run-daily-naver.ps1 -Check`(현재 매매+임대 둘 다), 경기도 부분 `--dry-run` → 소규모 실반영 → 전체 반영.
    - RPC는 `service_role` 권한 유지. Edge data 함수는 아래 방법으로 수동 배포(또는 정상화된 workflow).
    - 프론트·백엔드 배포는 `main` push 시 GitHub Actions. Edge는 GitHub Secret 토큰 만료 이력이 있어 로컬 토큰 파일로 수동 배포가 확실함.
-   - 배포 후 `https://teojabi.com/rent.html`, `/api/v1/agent/api/rentals`, MCP `tools/call(search_rentals)` 확인.
+   - 배포 후 `https://teojabi.com/`의 `매물` → `임대` 검색·상세, `/api/v1/agent/api/rentals`, MCP `tools/call(search_rentals)` 확인.
 
 ## 4. 실행 환경·자격증명 위치 (비밀값은 문서에 쓰지 않음)
 
