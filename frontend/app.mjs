@@ -38,7 +38,7 @@ function screenTitle(screen){
     return '조건에 맞는 매물 찾기 | 터잡이';
   }
   if(screen==='analyze')return '건물·토지 신축 가능성 분석 | 터잡이';
-  return ({trade:'거래 유형 선택 | 터잡이',purpose:'건물 찾는 목적 | 터잡이','build-use':'개발 용도·부지 조건 | 터잡이',budget:'매입 예산 선택 | 터잡이',region:state.draft.tradeType==='rent'?'임대 조건 선택 | 터잡이':'관심 지역 선택 | 터잡이'})[screen] || '터잡이';
+  return ({trade:'거래 유형 선택 | 터잡이','auction-choice':'경매·공매 포함 선택 | 터잡이',purpose:'건물 찾는 목적 | 터잡이','build-use':'개발 용도·부지 조건 | 터잡이',budget:'매입 예산 선택 | 터잡이',region:state.draft.tradeType==='rent'?'임대 조건 선택 | 터잡이':'관심 지역 선택 | 터잡이'})[screen] || '터잡이';
 }
 const appliedAuctionDraft=auction=>auction?{enabled:auction.enabled===true,source:auction.source||'both',dealType:auction.dealType||'',saleKind:auction.saleKind||'',failMax:auction.failMax??'',usages:Array.isArray(auction.usages)?[...auction.usages]:[],maxPriceEok:auction.maxPriceWon?String(auction.maxPriceWon/1e8):'',maxBidRate:auction.maxBidRate??''}:emptyAuction();
 const appliedDraft=()=>state.applied?{...emptyDraft(),...state.applied,budgetEok:state.applied.budgetWon?String(state.applied.budgetWon/1e8):'',districts:[...state.applied.districts],zones:[...state.applied.zones],auction:appliedAuctionDraft(state.applied.auction),tradeType:state.applied.tradeType==='rent'?'rent':'sale',dealType:state.applied.dealType||'',maxDeposit:state.applied.maxDeposit??(state.applied.maxDepositWon?String(state.applied.maxDepositWon/10000):''),maxMonthly:state.applied.maxMonthly??(state.applied.maxMonthlyRentWon?String(state.applied.maxMonthlyRentWon/10000):''),rentSort:state.applied.rentSort||state.applied.sort||'deposit',rentQuery:state.applied.rentQuery||''}:emptyDraft();
@@ -55,13 +55,13 @@ const parcelArt = '<svg class="entry-art" viewBox="0 0 220 245" aria-hidden="tru
 const escape = value => String(value).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const budgetWon = () => toWon(state.draft.budgetEok, 'EOK');
 const validBudget = () => { const value = budgetWon(); return value !== null && value > 0; };
-const locationText = districts => districts.length ? districts.join(' · ') : '서울 전체';
+const locationText = districts => districts.length ? districts.join(' · ') : '전체 지역';
 // 동까지 선택했으면 "구 동" 형태로 보여준다.
 const areaText = draft => {
   const chosen = draft.neighborhoods||[], index = neighborhoodIndex||{};
   const labels = draft.districts.map(d => { const ns = chosen.filter(n => (index[d]||[]).includes(n)); return ns.length ? `${d} ${ns.join('·')}` : d; });
   const extra = chosen.filter(n => !draft.districts.some(d => (index[d]||[]).includes(n)));
-  return [...labels, ...extra].join(' · ') || '서울 전체';
+  return [...labels, ...extra].join(' · ') || '전체 지역';
 };
 // 구별 동 목록은 카탈로그에서 한 번만 받아온다.
 let neighborhoodIndex=null, neighborhoodRequested=false;
@@ -127,12 +127,12 @@ window.addEventListener('teojabi-edit-condition',event=>{
     state.applied={...p,areaUnit:'m2',minArea:p.minAreaM2==null?'':String(p.minAreaM2),maxArea:p.maxAreaM2==null?'':String(p.maxAreaM2)};
     state.draft=appliedDraft();
     state.editing=true;
-    state.screen='region';
+    state.screen='trade';
   }else{
     state.applied=null;
     state.draft=emptyDraft();
     state.editing=false;
-    state.screen='purpose';
+    state.screen='trade';
   }
   history.replaceState(null,'',location.pathname);
   render();
@@ -262,11 +262,16 @@ function homeAbout() {
 }
 
 function trade() {
-  return `<section class="wizard">${back('home','처음으로')}<h1>매매와 임대 중<br>어떤 매물을 찾으세요?</h1><p class="subline">원하는 거래 유형을 먼저 선택해 주세요.<br>매매는 예산과 개발 조건을, 임대는 전세·월세 조건을 이어서 설정해요.</p><div class="purpose-grid trade-grid" role="group" aria-label="거래 유형 선택"><button class="purpose-choice" data-action="choose-trade" data-value="sale" aria-pressed="${state.draft.tradeType!=='rent'}"><span class="purpose-number">01</span><b>매매</b><span>건물·토지를 사고 싶어요.<br>목적·예산·지역 조건으로 찾아요.</span></button><button class="purpose-choice" data-action="choose-trade" data-value="rent" aria-pressed="${state.draft.tradeType==='rent'}"><span class="purpose-number">02</span><b>임대</b><span>전세·월세 매물을 찾고 싶어요.<br>지역·보증금·월세 조건으로 찾아요.</span></button></div><p class="wizard-foot">언제든 결과 화면에서 거래 유형을 바꿀 수 있어요.</p></section>`;
+  return `<section class="wizard">${back(state.editing?'cancel-edit':'home',state.editing?'조건 변경 취소':'처음으로')}<h1>매매와 임대 중<br>어떤 매물을 찾으세요?</h1><p class="subline">원하는 거래 유형을 먼저 선택해 주세요.<br>매매는 예산과 개발 조건을, 임대는 전세·월세 조건을 이어서 설정해요.</p><div class="purpose-grid trade-grid" role="group" aria-label="거래 유형 선택"><button class="purpose-choice" data-action="choose-trade" data-value="sale" aria-pressed="${state.draft.tradeType!=='rent'}"><span class="purpose-number">01</span><b>매매</b><span>건물·토지를 사고 싶어요.<br>목적·예산·지역 조건으로 찾아요.</span></button><button class="purpose-choice" data-action="choose-trade" data-value="rent" aria-pressed="${state.draft.tradeType==='rent'}"><span class="purpose-number">02</span><b>임대</b><span>전세·월세 매물을 찾고 싶어요.<br>지역·보증금·월세 조건으로 찾아요.</span></button></div><p class="wizard-foot">언제든 결과 화면에서 거래 유형을 바꿀 수 있어요.</p></section>`;
+}
+
+function auctionChoice() {
+  const enabled = state.draft.auction?.enabled === true;
+  return `<section class="wizard">${back(state.editing?'cancel-edit':'back-trade',state.editing?'조건 변경 취소':'매매·임대 선택으로')}<h1>경매·공매 물건도<br>함께 볼까요?</h1><p class="subline">법원경매·온비드 공매 물건을 같은 지역 조건으로 함께 찾을 수 있어요.<br>선택은 다음 단계에서도 바꿀 수 있어요.</p><div class="purpose-grid" role="group" aria-label="경매·공매 포함 여부"><button class="purpose-choice" type="button" data-action="choose-auction" data-value="yes" aria-pressed="${enabled}"><span class="purpose-number">01</span><b>경매·공매도 함께 보기</b><span>일반 매매 매물과 경매·공매 물건을 함께 찾아요.</span></button><button class="purpose-choice" type="button" data-action="choose-auction" data-value="no" aria-pressed="${!enabled}"><span class="purpose-number">02</span><b>매매 매물만 보기</b><span>일반 매매 매물만 찾아요.</span></button></div><p class="wizard-foot">경매·공매는 매매 검색에만 함께 표시돼요.</p></section>`;
 }
 
 function purpose() {
-  return `<section class="wizard">${back(state.editing?'cancel-edit':'back-trade',state.editing?'조건 변경 취소':'거래 유형으로')}${progress(1)}<h1>어떤 건물을<br>찾으세요?</h1><p class="subline">건물을 찾는 목적을 알려주세요.<br>목적에 맞춰 확인할 내용을 함께 안내해 드려요.</p><div class="purpose-grid" role="group" aria-label="건물을 찾는 목적">${PURPOSES.map((p,i)=>`<button class="purpose-choice" data-action="choose-purpose" data-value="${p.id}" aria-pressed="${state.draft.purpose===p.id}"><span class="purpose-number">0${i+1}</span><b>${p.label}</b><span>${p.description}</span></button>`).join('')}</div><button class="purpose-undecided" data-action="choose-purpose" data-value="" aria-pressed="${!state.draft.purpose}">아직 정하지 않았어요 ${!state.draft.purpose?'✓':''}</button><button class="primary" data-action="to-budget">${state.draft.purpose==='new-build'?'신축 용도·부지 조건 선택':'예산 선택하기'} ${arrow}</button><p class="wizard-foot">목적은 언제든 바꿀 수 있어요.</p></section>`;
+  return `<section class="wizard">${back(state.editing?'cancel-edit':'back-auction',state.editing?'조건 변경 취소':'경매·공매 선택으로')}${progress(1)}<h1>어떤 건물을<br>찾으세요?</h1><p class="subline">건물을 찾는 목적을 알려주세요.<br>목적에 맞춰 확인할 내용을 함께 안내해 드려요.</p><div class="purpose-grid" role="group" aria-label="건물을 찾는 목적">${PURPOSES.map((p,i)=>`<button class="purpose-choice" data-action="choose-purpose" data-value="${p.id}" aria-pressed="${state.draft.purpose===p.id}"><span class="purpose-number">0${i+1}</span><b>${p.label}</b><span>${p.description}</span></button>`).join('')}</div><button class="purpose-undecided" data-action="choose-purpose" data-value="" aria-pressed="${!state.draft.purpose}">아직 정하지 않았어요 ${!state.draft.purpose?'✓':''}</button><button class="primary" data-action="to-budget">${state.draft.purpose==='new-build'?'신축 용도·부지 조건 선택':'예산 선택하기'} ${arrow}</button><p class="wizard-foot">목적은 언제든 바꿀 수 있어요.</p></section>`;
 }
 
 function buildUse() {
@@ -282,17 +287,17 @@ function budget() {
 
 const rentSummary = draft => [draft.dealType||'전세·월세 전체',draft.maxDeposit?`보증금 ${escape(draft.maxDeposit)}만원 이하`:'보증금 제한 없음',draft.maxMonthly?`월세 ${escape(draft.maxMonthly)}만원 이하`:'월세 제한 없음',escape(areaText(draft))].join(' · ');
 function rentRegion() {
-  return `<section class="wizard">${back(state.editing?'cancel-edit':'back-trade',state.editing?'조건 변경 취소':'거래 유형으로')}${progress('region')}<h1>어느 지역의<br>임대 매물을 찾으세요?</h1><p class="subline">자치구와 동을 고르고 전세·월세 조건을 설정하세요.<br>비워두면 서울 전체·조건 전체로 찾아요.</p>
-  <button class="all-seoul" data-action="all-seoul" aria-pressed="${!state.draft.districts.length}">서울 전체 <span aria-hidden="true">${!state.draft.districts.length ? '✓' : '○'}</span></button>
-  <div class="districts" role="group" aria-label="서울 자치구 선택">${DISTRICTS.map(d => `<button data-action="district" data-value="${d}" aria-pressed="${state.draft.districts.includes(d)}">${d}</button>`).join('')}</div>
+  return `<section class="wizard">${back(state.editing?'cancel-edit':'back-trade',state.editing?'조건 변경 취소':'거래 유형으로')}${progress('region')}<h1>어느 지역의<br>임대 매물을 찾으세요?</h1><p class="subline">지역과 동을 고르고 전세·월세 조건을 설정하세요.<br>비워두면 전체 지역·조건 전체로 찾아요.</p>
+  <button class="all-seoul" data-action="all-seoul" aria-pressed="${!state.draft.districts.length}">전체 지역 <span aria-hidden="true">${!state.draft.districts.length ? '✓' : '○'}</span></button>
+  <div class="districts" role="group" aria-label="지역 선택">${DISTRICTS.map(d => `<button data-action="district" data-value="${d}" aria-pressed="${state.draft.districts.includes(d)}">${d}</button>`).join('')}</div>
   ${neighborhoodsSection()}
   ${rentCriteriaFields(state.draft)}<p class="validation" id="criteria-error" role="alert"></p><p class="selected-summary" aria-live="polite">${rentSummary(state.draft)}</p><button class="primary" data-action="apply">조건에 맞는 임대 매물 보기 ${arrow}</button><p class="wizard-foot">임대 정보는 외부 수집 기준이며 계약 전 현장 확인이 필요해요.</p></section>`;
 }
 function region() {
   if(state.draft.tradeType==='rent') return rentRegion();
-  return `<section class="wizard">${back('back-budget')}${progress(3)}<h1>어느 지역을<br>보고 싶으세요?</h1><p class="subline">원하는 자치구를 여러 곳 선택할 수 있어요.<br>아직 정하지 않았다면 서울 전체로 살펴보세요.</p>
-  <button class="all-seoul" data-action="all-seoul" aria-pressed="${!state.draft.districts.length}">서울 전체 <span aria-hidden="true">${!state.draft.districts.length ? '✓' : '○'}</span></button>
-  <div class="districts" role="group" aria-label="서울 자치구 선택">${DISTRICTS.map(d => `<button data-action="district" data-value="${d}" aria-pressed="${state.draft.districts.includes(d)}">${d}</button>`).join('')}</div>
+  return `<section class="wizard">${back('back-budget')}${progress(3)}<h1>어느 지역을<br>보고 싶으세요?</h1><p class="subline">원하는 지역을 여러 곳 선택할 수 있어요.<br>아직 정하지 않았다면 전체 지역로 살펴보세요.</p>
+  <button class="all-seoul" data-action="all-seoul" aria-pressed="${!state.draft.districts.length}">전체 지역 <span aria-hidden="true">${!state.draft.districts.length ? '✓' : '○'}</span></button>
+  <div class="districts" role="group" aria-label="지역 선택">${DISTRICTS.map(d => `<button data-action="district" data-value="${d}" aria-pressed="${state.draft.districts.includes(d)}">${d}</button>`).join('')}</div>
   ${neighborhoodsSection()}
   ${criteriaFields(state.draft)}<p class="validation" id="criteria-error" role="alert"></p><p class="selected-summary" aria-live="polite">${purposeLabel(state.draft.purpose)} · ${escape(state.draft.budgetEok)}억원 이하 · ${escape(areaText(state.draft))}</p><button class="primary" data-action="apply">조건에 맞는 매물 보기 ${arrow}</button><p class="wizard-foot">개발 가능성과 수익률을 추정해 순위를 매기지 않아요.</p></section>`;
 }
@@ -309,7 +314,7 @@ function render(focus = true) {
       const assistant=assistantPayload,openId=assistantOpenId;assistantPayload=null;assistantOpenId=null;const picksOnly=Boolean(state.picksOnly);state.picksOnly=false;const restoreParcel=state.restoreParcel;state.restoreParcel=false;const initialIds=Array.isArray(state.alertIds)?state.alertIds:null;state.alertIds=null;const initialSource=location.hash==='#favorites'?'favorites':location.hash==='#auction'?'auction':(pendingInitialSource||undefined);pendingInitialSource=null;const initialHeading=(()=>{const k=pathKey();return k==='search'?(state.applied?.tradeType==='rent'?'서울 상업용 임대 매물을 찾아보세요':'서울 상업용 건물·토지 매매 매물을 찾아보세요'):k==='auction'?'신축을 검토할 만한 서울 경매 물건을 찾아보세요':k==='onbid'?'신축 가능성까지 검토한 서울 공매 물건을 찾아보세요':undefined;})();
       disposeExplorer=mountExplorer(app,{conditions:state.applied,picksOnly,initialPane:state.pane,initialIds,assistant:assistant||undefined,initialSource,initialHeading,initialId:openId||new URLSearchParams(location.hash.slice(1)).get('listing'),initialParcel:restoreParcel?state.parcelSearch:null,onParcelChange:p=>{state.parcelSearch=p;},onAnalyze:listing=>{if(state.siteDraft?.listingId!==listing.id)state.siteDraft=createSiteDraft(listing);state.screen='analyze';history.pushState({screen:'analyze'},'','#analyze');render();},onConditionsChange:next=>{state.applied=next;if(!new URLSearchParams(location.hash.slice(1)).has('listing'))history.replaceState(null,'',location.pathname+'#search');return rememberSearch(next);},onEdit:()=>{
         state.draft=appliedDraft();
-        state.editing=Boolean(state.applied);state.screen=state.draft.tradeType==='rent'?'region':'purpose';render();
+        state.editing=Boolean(state.applied);state.screen='trade';render();
       }});
     }).catch(()=>{if(version===renderVersion)app.innerHTML='<section class="screen-loading"><p>매물 자료를 불러오지 못했습니다.</p></section>';});
   } else if(state.screen==='analyze') {
@@ -320,7 +325,7 @@ function render(focus = true) {
       disposeExplorer=mountSiteReview(app,{draft:state.siteDraft,onBack:()=>{const id=state.siteDraft.listingId,isListing=id&&!String(id).startsWith('parcel:');state.screen=id?'results':'home';if(id)state.restoreParcel=true;history.replaceState(null,'',location.pathname+(isListing?'#listing='+encodeURIComponent(id):''));render();}});
     }).catch(()=>{if(version===renderVersion)app.innerHTML='<section class="screen-loading"><p>검토 화면을 불러오지 못했습니다.</p></section>';});
   } else {
-  app.innerHTML = ({ home, trade, purpose, 'build-use':buildUse, budget, region })[state.screen]();
+  app.innerHTML = ({ home, trade, 'auction-choice':auctionChoice, purpose, 'build-use':buildUse, budget, region })[state.screen]();
   if(state.screen==='region')ensureNeighborhoods();
   if(state.screen==='region'&&state.draft.purpose==='new-build')app.querySelector('.selected-summary').insertAdjacentHTML('afterend',`<p class="build-applied-summary">${escape(buildConditionLabels(state.draft).join(' · ')||'신축 추가 조건 없음')}</p>`);
   }
@@ -364,7 +369,13 @@ document.addEventListener('click', event => {
     const value=button.dataset.value==='rent'?'rent':'sale';
     state.draft.tradeType=value;
     if(value==='rent'){state.draft.purpose=null;Object.assign(state.draft,BUILD_DEFAULTS);state.screen='region';}
-    else state.screen='purpose';
+    else state.screen='auction-choice';
+    render();return;
+  }
+  if (action === 'choose-auction') {
+    const enabled=button.dataset.value==='yes';
+    state.draft.auction={...(state.draft.auction||emptyAuction()),enabled};
+    state.screen='purpose';
     render();return;
   }
   if (action === 'analyze') { state.screen = 'analyze'; state.editing = false; history.pushState({screen:'analyze'},'','#analyze'); }
@@ -378,6 +389,7 @@ document.addEventListener('click', event => {
   if (action === 'back-budget') state.screen = 'budget';
   if (action === 'back-purpose') state.screen = 'purpose';
   if (action === 'back-trade') state.screen = 'trade';
+  if (action === 'back-auction') state.screen = 'auction-choice';
   if (action === 'choose-purpose') { state.draft.purpose=button.dataset.value||null;if(state.draft.purpose!=='new-build')Object.assign(state.draft,BUILD_DEFAULTS);render(false);app.querySelector(`[data-action="choose-purpose"][data-value="${button.dataset.value}"]`).focus();return; }
   if (action === 'to-budget') state.screen = state.draft.purpose==='new-build'?'build-use':'budget';
   if (action === 'back-build-use') state.screen='build-use';
@@ -432,7 +444,7 @@ document.addEventListener('click', event => {
   }
   if (action === 'edit') {
     state.draft = appliedDraft();
-    state.editing = true; state.screen = state.draft.tradeType==='rent'?'region':'purpose';
+    state.editing = true; state.screen = 'trade';
   }
   if (action === 'cancel-edit') {
     state.draft = appliedDraft();
