@@ -1,6 +1,6 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.teojabi/teojabi-agent",
+  "name": "com.teojabi/teojabi-agent",
   "title": "Teojabi Agent MCP",
   "description": "Seoul and Gyeonggi commercial real estate listings, rentals, auctions, parcels, and market data.",
   "repository": {
