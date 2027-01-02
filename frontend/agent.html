@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#F7F8FA">
+  <title>에이전트 API · MCP | 터잡이</title>
+  <meta name="description" content="터잡이의 서울 상업용 부동산 데이터를 AI 에이전트에서 MCP와 REST API로 무료로 활용하세요. 가입 후 API 키를 발급받아 바로 연결할 수 있습니다.">
+  <link rel="canonical" href="https://teojabi.com/agent.html">
+  <link rel="icon" href="./assets/favicon.ico">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./theme.js"></script>
+  <style>
+    :root { --agent-accent: #0f766e; --agent-soft: #eef7f5; }
+    html[data-theme="dark"] { --agent-soft: #102a29; }
+    .agent-page { max-width: 1120px; margin: 0 auto; padding: 40px 20px 72px; color: var(--text, #202d29); }
+    .agent-hero { display: grid; grid-template-columns: 1.3fr .7fr; gap: 28px; align-items: end; padding: 28px 0 34px; border-bottom: 1px solid var(--line, #dce2d9); }
+    .agent-hero h1 { margin: 10px 0 14px; font-size: clamp(30px, 4vw, 48px); line-height: 1.15; letter-spacing: -0.04em; }
+    .agent-hero p { max-width: 680px; color: var(--muted, #68736e); line-height: 1.7; }
+    .agent-kicker { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--line, #dce2d9); border-radius: 999px; color: var(--agent-accent); font-size: 12px; font-weight: 800; letter-spacing: .08em; }
+    .agent-badges { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-start; }
+    .agent-badge { border: 1px solid var(--line, #dce2d9); background: var(--card, #fff); border-radius: 12px; padding: 10px 12px; font-size: 13px; font-weight: 700; }
+    .agent-section { padding: 36px 0 8px; }
+    .agent-section h2 { margin: 0 0 8px; font-size: 24px; letter-spacing: -0.03em; }
+    .agent-lead { color: var(--muted, #68736e); line-height: 1.65; margin: 0 0 18px; }
+    .agent-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .agent-card { background: var(--card, #fff); border: 1px solid var(--line, #dce2d9); border-radius: 16px; padding: 20px; }
+    .agent-card h3 { margin: 0 0 8px; font-size: 17px; }
+    .agent-card p { margin: 0; color: var(--muted, #68736e); line-height: 1.6; font-size: 14px; }
+    .agent-step-no { display: inline-block; margin-bottom: 12px; color: var(--agent-accent); font-weight: 900; font-variant-numeric: tabular-nums; }
+    .agent-auth { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+    .agent-login { border: 1px solid var(--line, #dce2d9); border-radius: 16px; padding: 22px; background: var(--card, #fff); }
+    .agent-login h3 { margin: 0 0 6px; }
+    .agent-login p { margin: 0 0 14px; color: var(--muted, #68736e); line-height: 1.6; font-size: 14px; }
+    .agent-provider-buttons { display: grid; gap: 8px; }
+    .agent-provider-buttons a, .agent-btn { display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-height: 42px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line, #dce2d9); background: var(--card, #fff); color: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+    .agent-provider-buttons a:hover, .agent-btn:hover { border-color: var(--agent-accent); }
+    .agent-btn.primary { background: var(--agent-accent); border-color: var(--agent-accent); color: #fff; }
+    .agent-btn.danger { color: #b42318; }
+    .agent-btn:disabled { opacity: .5; cursor: not-allowed; }
+    .agent-form { display: flex; gap: 8px; margin-bottom: 14px; }
+    .agent-form input { flex: 1; min-width: 0; height: 42px; border: 1px solid var(--line, #dce2d9); border-radius: 10px; background: var(--card, #fff); color: inherit; padding: 0 12px; }
+    .agent-user { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin-bottom: 12px; font-size: 14px; color: var(--muted, #68736e); }
+    .agent-keys { display: grid; gap: 8px; }
+    .agent-key-item { display: flex; justify-content: space-between; gap: 12px; align-items: center; border: 1px solid var(--line, #dce2d9); border-radius: 12px; padding: 12px 14px; background: var(--card, #fff); }
+    .agent-key-meta { min-width: 0; }
+    .agent-key-meta strong { display: block; font-size: 14px; overflow-wrap: anywhere; }
+    .agent-key-meta small { display: block; margin-top: 4px; color: var(--muted, #68736e); font-size: 12px; }
+    .agent-issued { margin-top: 14px; padding: 16px; border: 1px solid #f0c36d; border-radius: 14px; background: #fffaf0; color: #42320f; display: none; }
+    html[data-theme="dark"] .agent-issued { background: #2b2414; color: #f7e7c1; border-color: #7a6233; }
+    .agent-issued.show { display: block; }
+    .agent-issued code, .agent-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .agent-secret { display: block; margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: #111827; color: #f8fafc; overflow-wrap: anywhere; font-size: 13px; }
+    .agent-copy-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .agent-code-block { position: relative; background: #0f172a; color: #e2e8f0; border-radius: 14px; padding: 16px; overflow: auto; font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; }
+    .agent-code-wrap { margin: 12px 0 0; }
+    .agent-copy-inline { position: absolute; right: 10px; top: 10px; border: 1px solid #475569; border-radius: 8px; background: #1e293b; color: #e2e8f0; padding: 5px 9px; font-size: 12px; cursor: pointer; }
+    .agent-tools { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--card, #fff); border: 1px solid var(--line, #dce2d9); border-radius: 14px; overflow: hidden; }
+    .agent-tools th, .agent-tools td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--line, #dce2d9); vertical-align: top; }
+    .agent-tools th { background: var(--agent-soft); font-size: 12px; color: var(--muted, #68736e); }
+    .agent-tools tr:last-child td { border-bottom: 0; }
+    .agent-tools code { font-size: 12px; }
+    .agent-note { color: var(--muted, #68736e); font-size: 13px; line-height: 1.7; margin-top: 12px; }
+    .agent-warning { border-left: 3px solid #f0a43d; padding: 10px 14px; background: var(--agent-soft); border-radius: 0 10px 10px 0; color: var(--muted, #68736e); font-size: 13px; line-height: 1.7; }
+    .agent-status { color: var(--muted, #68736e); font-size: 13px; min-height: 20px; }
+    .agent-hidden { display: none !important; }
+    @media (max-width: 820px) {
+      .agent-hero, .agent-auth { grid-template-columns: 1fr; }
+      .agent-steps { grid-template-columns: 1fr; }
+      .agent-form { flex-direction: column; }
+      .agent-page { padding-top: 24px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <a class="brand" href="./" aria-label="터잡이 홈으로"><img src="./assets/logo.png" alt="터잡이"><span>BETA</span></a>
+    <nav aria-label="주요 메뉴">
+      <a href="./">홈</a>
+      <a href="./auction">경매</a>
+      <a href="./onbid">공매</a>
+      <a href="./agent.html" aria-current="page">에이전트 API</a>
+    </nav>
+    <div class="header-actions"><a class="outline" href="#api-key">API 키 발급</a></div>
+  </header>
+
+  <main class="agent-page">
+    <section class="agent-hero">
+      <div>
+        <span class="agent-kicker">TEOJABI AGENT · MCP + REST</span>
+        <h1>AI 에이전트가 직접 부르는<br>서울 상업용 부동산 데이터</h1>
+        <p>터잡이의 매물, 법원경매·온비드 공매, 필지 공부·계획, 주변 거래, 상권 데이터를 MCP와 OpenAPI로 연결하세요. 베타 기간에는 가입자에게 전 도구를 무료로 개방합니다.</p>
+      </div>
+      <div class="agent-badges" aria-label="제공 방식">
+        <span class="agent-badge">MCP (Streamable HTTP)</span>
+        <span class="agent-badge">REST / OpenAPI</span>
+        <span class="agent-badge">가입 후 무료</span>
+        <span class="agent-badge">과금 없음 (베타)</span>
+      </div>
+    </section>
+
+    <section class="agent-section" id="start">
+      <h2>3단계로 시작합니다</h2>
+      <p class="agent-lead">별도 신청·심사 없이 터잡이 계정으로 로그인한 뒤 API 키를 만들면 바로 에이전트에 연결할 수 있습니다.</p>
+      <div class="agent-steps">
+        <div class="agent-card">
+          <span class="agent-step-no">01</span>
+          <h3>가입·로그인</h3>
+          <p>네이버·카카오·구글 계정으로 터잡이에 가입하거나 로그인합니다. 기존 회원도 그대로 이용할 수 있습니다.</p>
+        </div>
+        <div class="agent-card">
+          <span class="agent-step-no">02</span>
+          <h3>무료 API 키 발급</h3>
+          <p>아래에서 키 이름을 정하고 발급합니다. 키 원문은 발급 직후 한 번만 표시됩니다.</p>
+        </div>
+        <div class="agent-card">
+          <span class="agent-step-no">03</span>
+          <h3>에이전트에 연결</h3>
+          <p>MCP 서버 URL과 <code>Authorization: Bearer 키</code>를 설정하거나 REST 예시를 그대로 실행합니다.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="agent-section" id="api-key">
+      <h2>API 키 발급</h2>
+      <p class="agent-lead">무료 베타 기간에는 모든 도구를 이용할 수 있습니다. 남용 방지를 위해 키별 분당 60회·하루 1,000회, 목록 조회는 요청당 최대 50건으로 제한합니다.</p>
+
+      <div class="agent-login" id="login-box">
+        <h3>먼저 로그인해 주세요</h3>
+        <p>로그인 후 이 페이지로 돌아오면 API 키를 발급할 수 있습니다.</p>
+        <div class="agent-provider-buttons">
+          <a id="login-naver" href="#" rel="nofollow">네이버로 가입·로그인</a>
+          <a id="login-kakao" href="#" rel="nofollow">카카오로 가입·로그인</a>
+          <a id="login-google" href="#" rel="nofollow">구글로 가입·로그인</a>
+        </div>
+      </div>
+
+      <div id="account-box" class="agent-card agent-hidden">
+        <div class="agent-user">
+          <span id="user-label">로그인됨</span>
+          <button class="agent-btn" id="logout-button" type="button">로그아웃</button>
+        </div>
+        <form class="agent-form" id="key-form">
+          <input id="key-label" maxlength="60" placeholder="키 이름 (예: Claude Desktop)" autocomplete="off">
+          <button class="agent-btn primary" type="submit">무료 API 키 발급</button>
+        </form>
+        <p class="agent-status" id="key-status" role="status"></p>
+        <div class="agent-issued" id="issued-box" role="status">
+          <strong>새 API 키가 발급되었습니다. 지금 한 번만 표시됩니다.</strong>
+          <code class="agent-secret" id="issued-key"></code>
+          <div class="agent-copy-row">
+            <button class="agent-btn" type="button" data-copy-target="issued-key">키 복사</button>
+            <button class="agent-btn" type="button" id="use-key-button">아래 예시에 이 키 적용</button>
+          </div>
+        </div>
+        <div class="agent-keys" id="key-list"></div>
+      </div>
+    </section>
+
+    <section class="agent-section" id="mcp">
+      <h2>MCP로 연결</h2>
+      <p class="agent-lead">MCP 서버는 <code>initialize</code>, <code>tools/list</code>, <code>tools/call</code>을 지원하는 Streamable HTTP JSON-RPC 엔드포인트입니다. 도구 호출에는 API 키가 필요합니다.</p>
+      <div class="agent-code-wrap">
+        <button class="agent-copy-inline" type="button" data-copy-target="mcp-config">복사</button>
+        <pre class="agent-code-block" id="mcp-config"></pre>
+      </div>
+      <p class="agent-note">클라이언트가 원격 URL을 직접 지원하지 않으면 <code>npx -y mcp-remote</code>로 연결할 수 있습니다.</p>
+      <div class="agent-code-wrap">
+        <button class="agent-copy-inline" type="button" data-copy-target="mcp-remote">복사</button>
+        <pre class="agent-code-block" id="mcp-remote"></pre>
+      </div>
+    </section>
+
+    <section class="agent-section" id="rest">
+      <h2>REST API로 연결</h2>
+      <p class="agent-lead">같은 데이터를 OpenAPI 형식의 GET 요청으로도 조회할 수 있습니다. 모든 응답에는 <code>source</code>, <code>retrieved_at</code>, <code>freshness_status</code>, <code>verification_required</code>, <code>disclaimer</code>가 포함됩니다.</p>
+      <div class="agent-code-wrap">
+        <button class="agent-copy-inline" type="button" data-copy-target="rest-example">복사</button>
+        <pre class="agent-code-block" id="rest-example"></pre>
+      </div>
+      <p class="agent-note">OpenAPI 문서: <a id="openapi-link" href="#" target="_blank" rel="noopener">/agent/openapi.json</a> · 에이전트 안내: <a id="llms-link" href="#" target="_blank" rel="noopener">/agent/llms.txt</a></p>
+    </section>
+
+    <section class="agent-section" id="tools">
+      <h2>제공 도구</h2>
+      <p class="agent-lead">베타 기간에는 아래 도구를 모두 무료로 제공합니다. 정확한 스키마는 MCP <code>tools/list</code> 또는 OpenAPI에서 확인하세요.</p>
+      <table class="agent-tools">
+        <thead><tr><th>도구</th><th>내용</th><th>데이터 출처·유의</th></tr></thead>
+        <tbody>
+          <tr><td><code>search_listings</code></td><td>자치구·동·예산(원)·용도·면적·용도지역·도로폭 조건 매물 검색. 주소·PNU·원 단위 가격 포함</td><td>네이버 매물(외부 수집). <code>source</code>·<code>retrieved_at</code> 포함, 72시간 신선도 표시</td></tr>
+          <tr><td><code>list_auctions</code> / <code>get_auction</code></td><td>법원경매 목록과 상세(인수권리·법정지상권·비고·사진·회차·주변 통계)</td><td>대법원 경매 공시 사실정보</td></tr>
+          <tr><td><code>list_onbid</code> / <code>get_onbid</code></td><td>온비드 공매 목록과 상세(임대차·등기·점유·감정·결과 이력)</td><td>온비드 공매 공고·결과</td></tr>
+          <tr><td><code>get_parcel_basic</code></td><td>PNU 기준 용도지역·도로폭·보호구역·계획구역 요약</td><td>공부·공간 데이터. 적용 여부는 원문 확인 필요</td></tr>
+          <tr><td><code>get_parcel_details</code></td><td>건축물대장·토지대장 요약, 지구단위계획 필지값과 근거 URL</td><td>공부 원문 + 추출값. <code>confidence</code>·<code>method</code> 확인</td></tr>
+          <tr><td><code>get_nearby_transactions</code></td><td>매물·좌표 주변 실거래 참고 사례</td><td>디스코(제3자). 취소 여부 <code>unconfirmed</code> 가능</td></tr>
+          <tr><td><code>get_commercial</code></td><td>자치구·반경 상권 매출·유동인구·점포 추정 데이터</td><td>상권 분석기관 기반 가공 지표</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="agent-section" id="notes">
+      <h2>꼭 확인해 주세요</h2>
+      <div class="agent-warning">
+        모든 분석·추정 결과는 <strong>공시·원문 기반 사실 요약이며, 실제 거래·입찰 전 공식 등기/현장 확인이 필요합니다.</strong> 터잡이는 「권리분석」, 「적정 입찰가 확정」, 「투자 추천」 같은 법적·재무적 단정을 제공하지 않습니다. 응답의 <code>verification_required: true</code>와 <code>disclaimer</code>를 에이전트가 사용자에게 반드시 함께 안내하도록 설계해 주세요.
+      </div>
+      <p class="agent-note">외부 출처 데이터(네이버 매물, 디스코 실거래, 상권)는 각 응답에 <code>source</code>와 <code>retrieved_at</code>으로 표시되며, 가공 필드는 <code>provenance</code>에 변환 규칙이 기록됩니다. 베타 기간에는 과금·크레딧 차감이 없습니다. 추후 유료 기능이 도입되면 이 페이지에서 사전에 안내합니다.</p>
+    </section>
+  </main>
+
+  <footer class="service-footer">
+    <nav class="footer-policy" aria-label="이용약관 및 서비스 안내">
+      <a href="./terms.html">이용약관</a>
+      <a class="privacy-link" href="./privacy.html">개인정보처리방침</a>
+      <a href="./business-info.html">사업자정보</a>
+      <a href="./qna.html">Q&amp;A</a>
+    </nav>
+    <div class="footer-bottom">
+      <p>매물·분석 정보는 참고자료이며 실제 거래·입찰 전 공식 자료와 현장 확인이 필요합니다.</p>
+      <small>© 2026 TEOJABI. All rights reserved.</small>
+    </div>
+  </footer>
+
+  <script>
+    (() => {
+      const API_BASE = (location.hostname === 'localhost' || location.hostname === '127.0.0.1')
+        ? 'http://localhost:3001'
+        : 'https://api.teojabi.com';
+      const AGENT_BASE = 'https://tvrfrgozfoiucoeojrta.supabase.co/functions/v1/data/agent';
+      const MCP_URL = AGENT_BASE + '/mcp';
+      const $ = (id) => document.getElementById(id);
+      const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      let activeKey = '';
+
+      function setLinks() {
+        $('login-naver').href = API_BASE + '/api/v1/auth/naver';
+        $('login-kakao').href = API_BASE + '/api/v1/auth/kakao';
+        $('login-google').href = API_BASE + '/api/v1/auth/google';
+        $('openapi-link').href = AGENT_BASE + '/openapi.json';
+        $('llms-link').href = AGENT_BASE + '/llms.txt';
+      }
+      function keyForDisplay() {
+        return activeKey || '<YOUR_API_KEY>';
+      }
+      function renderExamples() {
+        const key = keyForDisplay();
+        $('mcp-config').textContent = JSON.stringify({
+          mcpServers: {
+            teojabi: {
+              url: MCP_URL,
+              headers: { Authorization: 'Bearer ' + key }
+            }
+          }
+        }, null, 2);
+        $('mcp-remote').textContent = `npx -y mcp-remote ${MCP_URL} --header "Authorization: Bearer ${key}"`;
+        $('rest-example').textContent =
+          `curl -sS "${AGENT_BASE}/api/search-listings?districts=강남구&budget_won=5000000000&size=5" \\\n` +
+          `  -H "Authorization: Bearer ${key}"\n\n` +
+          `curl -sS "${AGENT_BASE}/api/auctions?districts=마포구&size=5" \\\n` +
+          `  -H "Authorization: Bearer ${key}"\n\n` +
+          `curl -sS "${AGENT_BASE}/api/parcel-details/1168010400101320003" \\\n` +
+          `  -H "Authorization: Bearer ${key}"`;
+      }
+      async function api(path, options = {}) {
+        return fetch(API_BASE + path, {
+          credentials: 'include',
+          ...options,
+          headers: options.body ? { 'Content-Type': 'application/json' } : undefined,
+        });
+      }
+      function showLogin() {
+        $('login-box').classList.remove('agent-hidden');
+        $('account-box').classList.add('agent-hidden');
+      }
+      function showAccount(user) {
+        $('login-box').classList.add('agent-hidden');
+        $('account-box').classList.remove('agent-hidden');
+        $('user-label').textContent = `${user.name || user.email || '회원'}님 · 무료 베타 이용 중`;
+      }
+      async function loadKeys() {
+        const response = await api('/api/v1/api-keys');
+        if (response.status === 401) { showLogin(); return; }
+        if (!response.ok) { $('key-status').textContent = '키 목록을 불러오지 못했습니다.'; return; }
+        const data = await response.json();
+        const keys = Array.isArray(data.keys) ? data.keys : [];
+        if (!keys.length) {
+          $('key-list').innerHTML = '<p class="agent-note">아직 발급한 키가 없습니다. 위에서 첫 키를 발급해 보세요.</p>';
+          return;
+        }
+        $('key-list').innerHTML = keys.map((key) => {
+          const active = key.status === 'active';
+          const used = key.lastUsedAt ? new Date(key.lastUsedAt).toLocaleString('ko-KR') : '아직 사용 안 함';
+          return `<div class="agent-key-item">
+            <div class="agent-key-meta">
+              <strong>${esc(key.label || '에이전트 API 키')} <span style="font-weight:500;color:var(--muted)">· ${esc(key.keyPrefix || '')}…</span></strong>
+              <small>${esc(key.tier || 'free')} · ${active ? '사용 중' : '해지됨'} · 마지막 사용 ${esc(used)} · 생성 ${esc(key.createdAt ? new Date(key.createdAt).toLocaleDateString('ko-KR') : '')}</small>
+            </div>
+            ${active ? `<button class="agent-btn danger" type="button" data-revoke="${esc(key.id)}">해지</button>` : ''}
+          </div>`;
+        }).join('');
+      }
+      async function init() {
+        setLinks();
+        renderExamples();
+        const me = await api('/api/v1/users/me');
+        if (!me.ok) { showLogin(); return; }
+        const user = await me.json();
+        showAccount(user);
+        await loadKeys();
+      }
+      $('key-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        $('key-status').textContent = '키를 발급하는 중…';
+        const response = await api('/api/v1/api-keys', {
+          method: 'POST',
+          body: JSON.stringify({ label: $('key-label').value }),
+        });
+        if (response.status === 401) { showLogin(); $('key-status').textContent = '로그인이 필요합니다.'; return; }
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) { $('key-status').textContent = data.message || '키 발급에 실패했습니다.'; return; }
+        activeKey = data.key || '';
+        $('issued-key').textContent = activeKey;
+        $('issued-box').classList.add('show');
+        $('key-label').value = '';
+        $('key-status').textContent = '발급 완료. 키 원문은 지금 한 번만 표시됩니다.';
+        renderExamples();
+        await loadKeys();
+      });
+      $('key-list').addEventListener('click', async (event) => {
+        const button = event.target.closest('[data-revoke]');
+        if (!button) return;
+        if (!confirm('이 API 키를 해지할까요? 해지한 키는 다시 사용할 수 없습니다.')) return;
+        const response = await api('/api/v1/api-keys/' + encodeURIComponent(button.dataset.revoke), { method: 'DELETE' });
+        if (!response.ok) { $('key-status').textContent = '키 해지에 실패했습니다.'; return; }
+        $('key-status').textContent = '키를 해지했습니다.';
+        await loadKeys();
+      });
+      $('logout-button').addEventListener('click', async () => {
+        await api('/api/v1/auth/logout', { method: 'POST' });
+        activeKey = '';
+        renderExamples();
+        showLogin();
+      });
+      $('use-key-button').addEventListener('click', () => {
+        renderExamples();
+        $('mcp').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+      document.addEventListener('click', async (event) => {
+        const button = event.target.closest('[data-copy-target]');
+        if (!button) return;
+        const target = $(button.dataset.copyTarget);
+        if (!target) return;
+        try {
+          await navigator.clipboard.writeText(target.textContent || '');
+          const old = button.textContent;
+          button.textContent = '복사됨';
+          setTimeout(() => { button.textContent = old; }, 1400);
+        } catch { /* clipboard unavailable */ }
+      });
+      init().catch(() => { renderExamples(); showLogin(); });
+    })();
+  </script>
+</body>
+</html>

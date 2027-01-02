@@ -20,6 +20,7 @@ import { ArchitectsModule } from './architects/architects.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { EventsModule } from './events/events.module';
 import { PreferencesModule } from './preferences/preferences.module';
+import { ApiKeysModule } from './api-keys/api-keys.module';
 
 @Module({
   imports: [
@@ -44,6 +45,7 @@ import { PreferencesModule } from './preferences/preferences.module';
     NotificationsModule,
     EventsModule,
     PreferencesModule,
+    ApiKeysModule,
   ],
   controllers: [AppController],
   providers: [AppService],
