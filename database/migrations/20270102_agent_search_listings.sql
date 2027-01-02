@@ -270,6 +270,7 @@ BEGIN
             'zone_flags', jsonb_build_object(
               'education', p.zone_education,
               'heritage', p.zone_heritage,
+              'tourism_accommodation', p.zone_tourism,
               'tourism', p.zone_tourism,
               'tourist_special', p.zone_tourist_special
             ),
