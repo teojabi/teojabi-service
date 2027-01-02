@@ -91,7 +91,7 @@ export class AgentController {
       'MCP endpoint: https://api.teojabi.com/api/v1/agent/mcp',
       'OpenAPI: https://api.teojabi.com/api/v1/agent/openapi.json',
       'Signup/API key page: https://teojabi.com/agent.html',
-      'Tools: search_listings, list_auctions, get_auction, list_onbid, get_onbid, get_parcel_basic, get_parcel_details, get_nearby_transactions, get_commercial, save_to_favorites',
+      'Tools: search_listings, search_rentals, list_auctions, get_auction, list_onbid, get_onbid, get_parcel_basic, get_parcel_details, get_nearby_transactions, get_commercial, save_to_favorites',
       '공시·원문 기반 사실 요약이며, 실제 거래·입찰 전 공식 등기/현장 확인이 필요합니다.',
     ].join('\n'));
   }
@@ -120,6 +120,13 @@ export class AgentController {
     if (!(await this.authOrRes(req, res))) return;
     try { res.json(await this.agent.searchListings(queryArgs(query))); }
     catch (error) { res.status(502).json({ status: 'error', message: error instanceof Error ? error.message : 'search failed' }); }
+  }
+
+  @Get('api/rentals')
+  async rentals(@Req() req: Request, @Res() res: Response, @Query() query: Record<string, any>) {
+    if (!(await this.authOrRes(req, res))) return;
+    try { res.json(await this.agent.searchRentals(queryArgs(query))); }
+    catch (error) { res.status(502).json({ status: 'error', message: error instanceof Error ? error.message : 'rental search failed' }); }
   }
 
   @Get('api/auctions')

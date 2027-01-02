@@ -31,6 +31,18 @@
   - 페이지 최대 50건, `total`/`has_more` 반환
   - `retrieved_at`/`updated_at` 기준: `teojabi_naver_sync_state.completed_at`(행별 마지막 수집 시각 컬럼이 없어 배치 완료 시각 사용, `freshness_basis: "batch_completed_at"`). 없으면 `first_seen_at` 대체(`unknown`/`first_seen_at`).
   - 실행 권한은 `service_role`만 부여
+- `database/migrations/20270102_naver_rent.sql`
+  - 임대 수집 테이블 `public.naver_rent`(전세·월세, 보증금·월세·관리비 원 단위, 전용/연면적, 층, 구·동, 좌표, 상태)
+  - 일일 수집 상태 `public.teojabi_naver_rent_sync_state`
+  - RLS 활성화, anon/authenticated 권한 회수, `service_role`만 접근
+- `database/migrations/20270102_agent_search_rentals.sql`
+  - 읽기 전용 RPC `public.teojabi_agent_search_rentals(...)` + 표시용 `public.teojabi_won_text(...)`
+  - `public.naver_rent`의 `상태 IN ('유지','신규')` 행만 반환
+  - 자치구·동·검색어·거래유형(전세/월세)·보증금/월세 범위·면적·정렬·페이지 조건
+  - 주소는 동 단위(`address_precision: neighborhood`), 위치는 `pin-estimated`
+  - `deposit_won/monthly_rent_won/management_fee_won` 및 `*_display`, `exclusive_area_m2/land_area_m2/floor_area_m2/area_m2/area_basis` 반환
+  - 신선도 기준은 `teojabi_naver_rent_sync_state.completed_at`
+  - 실행 권한은 `service_role`만 부여
 - `database/migrations/20270102_agent_api_keys.sql`
   - `public.api_key`: `id`, `user_id`, `key_prefix`, `key_hash`(SHA-256), `label`, `scopes`, `tier`(기본 `free`), `status`(active/revoked), `last_used_at`, `created_at`, `revoked_at`
   - `public.api_usage_daily`: `api_key_id`, `usage_date`, `calls`, `unique_targets`
@@ -54,7 +66,8 @@ https://api.teojabi.com/api/v1/agent
 | `GET /agent/openapi.json` | 공개 | OpenAPI 문서 |
 | `GET /agent/llms.txt` | 공개 | 에이전트용 안내 |
 | `GET /agent/api/health` | 공개 | 상태 확인 |
-| `GET /agent/api/search-listings` | API 키 | 매물 검색 |
+| `GET /agent/api/search-listings` | API 키 | 매매 매물 검색 |
+| `GET /agent/api/rentals` | API 키 | 임대 매물(전세·월세) 검색 |
 | `GET /agent/api/auctions` / `:docid` | API 키 | 법원경매 목록·상세 |
 | `GET /agent/api/onbid` / `:key` | API 키 | 온비드 공매 목록·상세 |
 | `GET /agent/api/parcel-basic/:pnu` | API 키 | 필지 기본 현황 |
@@ -75,6 +88,7 @@ Authorization: Bearer tj_live_<prefix>_<secret>
 | 도구 | 내용 |
 |---|---|
 | `search_listings` | 자치구·동·검색어·예산(원)·용도·면적·용도지역·도로폭·정렬·페이지. 주소·PNU·`price_won`·`price_display` |
+| `search_rentals` | 상업용 건물 전세·월세 검색. 자치구·동·검색어·거래유형·보증금/월세 범위·면적·정렬·페이지. 동 단위 주소, 추정 좌표 |
 | `list_auctions` | 법원경매 목록 |
 | `get_auction` | 경매 상세(인수권리·법정지상권·비고·사진·회차·주변 통계 포함, `raw` 제외) |
 | `list_onbid` | 온비드 공매 목록 |
@@ -89,7 +103,7 @@ Authorization: Bearer tj_live_<prefix>_<secret>
 - IP 기준: 분당 120회 (Edge 메모리, 1차 방어)
 - API 키 기준: 분당 60회 (Edge 메모리) + 하루 1,000회 (`api_usage_daily.calls` 기준)
 - 목록 페이지: 요청당 최대 50건 (`p_size`/`size` clamp)
-- `search_listings`는 `삭제후보` 제외, `유지`/`신규`만 반환
+- `search_listings`·`search_rentals`는 `삭제후보` 제외, `유지`/`신규`만 반환
 - 키별 분당 한도는 Supabase Edge 다중 isolate에서 best-effort이며, 일별 한도는 DB 카운터로 강제한다. 환경변수 `AGENT_KEY_MINUTE_LIMIT`, `AGENT_KEY_DAILY_LIMIT`로 조정 가능
 
 ### 2.5 가입·키 발급 (NestJS)
@@ -121,12 +135,13 @@ Authorization: Bearer tj_live_<prefix>_<secret>
 
 ## 4. 운영·배포 순서
 
-1. 로컬 DB에서 두 마이그레이션을 적용해 검증한다.
-2. 운영 Supabase에 `20270102_agent_search_listings.sql`, `20270102_agent_api_keys.sql` 적용(운영 DB 변경은 승인 절차에 따름).
-3. `Deploy Supabase Functions` 워크플로로 `data` 함수 배포.
-4. `backend` 배포(API 키 발급 API).
-5. `frontend` 배포(`agent.html`, 홈 링크).
-6. `https://teojabi.com/agent.html`에서 로그인 → 키 발급 → MCP `tools/call(search_listings)` 확인.
+1. 로컬 DB에서 마이그레이션을 적용해 검증한다.
+2. 운영 Supabase에 `20270102_naver_rent.sql`, `20270102_agent_search_rentals.sql`, `20270102_agent_search_listings.sql`, `20270102_agent_api_keys.sql` 적용(운영 DB 변경은 승인 절차에 따름).
+3. `Deploy Supabase Functions` 워크플로(또는 수동 `supabase functions deploy data`)로 `data` 함수 배포.
+4. `backend` 배포(에이전트 API·API 키 발급 API).
+5. `frontend` 배포(`rent.html`, `rent.mjs`, `agent.html`, 홈 링크).
+6. `https://teojabi.com/rent.html`에서 임대 매물 화면 및 공개 `/api/rentals` Edge 경로 확인.
+7. `https://teojabi.com/agent.html`에서 로그인 → 키 발급 → MCP `tools/call(search_rentals)` 확인.
 
 ## 5. 보안 점검 결과
 

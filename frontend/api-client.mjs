@@ -2,7 +2,7 @@
 import { DATA_API_BASE, AUCTION_API_BASE, ONBID_API_BASE, CORE_API_BASE } from './runtime-config.mjs';
 // 서버리스로 이전한 공개 엔드포인트. (미설정 시 기존 데이터 API로 폴백)
 // 회원 전용 데이터는 인증 쿠키가 전달되는 beta-service(api.teojabi.com/beta)로 보낸다.
-const CORE_PATHS = ['/api/runtime','/api/health','/api/neighborhoods','/api/activity'];
+const CORE_PATHS = ['/api/runtime','/api/health','/api/neighborhoods','/api/activity','/api/rentals'];
 function edgeBase(path) {
   const clean = path.split('?')[0];
   if (clean.startsWith('/api/auctions')) return AUCTION_API_BASE;

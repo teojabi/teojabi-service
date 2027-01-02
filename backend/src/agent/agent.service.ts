@@ -243,6 +243,25 @@ export class AgentService {
       p_only_tourist_special: args.only_tourist_special === true,
     });
   }
+  async searchRentals(args: Record<string, any> = {}) {
+    const size = Math.max(1, Math.min(50, int(args.size ?? args.limit, 20) ?? 20));
+    const page = Math.max(1, int(args.page, 1) ?? 1);
+    return this.rpc<any>('teojabi_agent_search_rentals', {
+      p_districts: Array.isArray(args.districts) ? args.districts : null,
+      p_dong: args.dong ?? null,
+      p_q: args.q ?? null,
+      p_deal_type: args.deal_type ?? null,
+      p_min_deposit_won: int(args.min_deposit_won, null),
+      p_max_deposit_won: int(args.max_deposit_won, null),
+      p_min_monthly_rent_won: int(args.min_monthly_rent_won, null),
+      p_max_monthly_rent_won: int(args.max_monthly_rent_won, null),
+      p_min_area_m2: num(args.min_area_m2),
+      p_max_area_m2: num(args.max_area_m2),
+      p_sort: args.sort ?? 'deposit',
+      p_page: page,
+      p_size: size,
+    });
+  }
   private pickAuctionRow(row: any) {
     return {
       id: `auction:${row.docid}`,
@@ -758,6 +777,29 @@ export class AgentService {
         },
       },
       {
+        name: 'search_rentals',
+        description: '서울 상업용 건물 임대 매물(전세·월세)을 조건으로 검색한다. 가입 후 무료. 보증금·월세·관리비는 원(KRW) 단위이며 주소는 동 단위, 위치는 추정 좌표이다.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            districts: { type: 'array', items: { type: 'string' }, description: '서울 자치구 목록(예: 강남구, 마포구)' },
+            dong: { type: 'string', description: '법정동 이름 일부' },
+            q: { type: 'string', description: '주소·동·매물특징·매물번호 검색어' },
+            deal_type: { type: 'string', enum: ['전세', '월세'], description: '거래 유형(전세/월세)' },
+            min_deposit_won: { type: 'integer', description: '보증금 하한(원)' },
+            max_deposit_won: { type: 'integer', description: '보증금 상한(원)' },
+            min_monthly_rent_won: { type: 'integer', description: '월세 하한(원)' },
+            max_monthly_rent_won: { type: 'integer', description: '월세 상한(원)' },
+            min_area_m2: { type: 'number', description: '최소 면적(㎡, 전용면적 우선·없으면 연면적/대지면적)' },
+            max_area_m2: { type: 'number', description: '최대 면적(㎡)' },
+            sort: { type: 'string', enum: ['deposit', 'rent', 'area', 'recent'], description: '정렬(보증금 낮은순·월세 낮은순·면적 큰순·최근)' },
+            page: { type: 'integer', minimum: 1, default: 1, description: '페이지 번호' },
+            size: { type: 'integer', minimum: 1, maximum: 50, default: 20, description: '페이지당 건수(최대 50)' },
+            limit: { type: 'integer', minimum: 1, maximum: 50, description: 'size의 별칭(최대 50)' },
+          },
+        },
+      },
+      {
         name: 'list_auctions',
         description: '법원경매 물건 목록을 조회한다. 가입 후 무료.',
         inputSchema: {
@@ -887,6 +929,7 @@ export class AgentService {
     this.validateToolArgs(name, args);
     switch (name) {
       case 'search_listings': return this.searchListings(args);
+      case 'search_rentals': return this.searchRentals(args);
       case 'list_auctions': return this.listAuctions(args);
       case 'get_auction': return this.getAuction(String(args.docid ?? ''));
       case 'list_onbid': return this.listOnbid(args);
@@ -916,6 +959,7 @@ export class AgentService {
       security: [{ bearerAuth: [] }],
       paths: {
         '/api/search-listings': { get: { summary: '매물 검색(가입 후 무료)' } },
+        '/api/rentals': { get: { summary: '임대 매물(전세·월세) 검색(가입 후 무료)' } },
         '/api/auctions': { get: { summary: '법원경매 목록' } },
         '/api/auctions/{docid}': { get: { summary: '법원경매 상세' } },
         '/api/onbid': { get: { summary: '온비드 공매 목록' } },

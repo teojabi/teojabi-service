@@ -536,6 +536,27 @@ async function agentSearchListings(args: Record<string, unknown> = {}) {
   if (error) throw error;
   return data;
 }
+async function agentSearchRentals(args: Record<string, unknown> = {}) {
+  const size = Math.max(1, Math.min(50, agentInt(args.size ?? args.limit, 20) ?? 20));
+  const page = Math.max(1, agentInt(args.page, 1) ?? 1);
+  const { data, error } = await db.rpc("teojabi_agent_search_rentals", {
+    p_districts: Array.isArray(args.districts) ? args.districts : null,
+    p_dong: args.dong ?? null,
+    p_q: args.q ?? null,
+    p_deal_type: args.deal_type ?? null,
+    p_min_deposit_won: agentInt(args.min_deposit_won, null),
+    p_max_deposit_won: agentInt(args.max_deposit_won, null),
+    p_min_monthly_rent_won: agentInt(args.min_monthly_rent_won, null),
+    p_max_monthly_rent_won: agentInt(args.max_monthly_rent_won, null),
+    p_min_area_m2: agentNum(args.min_area_m2),
+    p_max_area_m2: agentNum(args.max_area_m2),
+    p_sort: args.sort ?? "deposit",
+    p_page: page,
+    p_size: size,
+  });
+  if (error) throw error;
+  return data;
+}
 async function agentListAuctions(args: Record<string, unknown> = {}) {
   const params = new URLSearchParams();
   appendParam(params, "gu", args.districts);
@@ -887,6 +908,29 @@ const AGENT_TOOLS = [
     },
   },
   {
+    name: "search_rentals",
+    description: "서울 상업용 건물 임대 매물(전세·월세)을 조건으로 검색한다. 가입 후 무료. 보증금·월세·관리비는 원(KRW) 단위이며 주소는 동 단위, 위치는 추정 좌표이다.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        districts: { type: "array", items: { type: "string" }, description: "서울 자치구(예: 강남구, 마포구)" },
+        dong: { type: "string", description: "법정동 이름 일부" },
+        q: { type: "string", description: "주소·동·매물특징·매물번호 검색어" },
+        deal_type: { type: "string", enum: ["전세", "월세"], description: "거래 유형(전세/월세)" },
+        min_deposit_won: { type: "integer", description: "보증금 하한(원)" },
+        max_deposit_won: { type: "integer", description: "보증금 상한(원)" },
+        min_monthly_rent_won: { type: "integer", description: "월세 하한(원)" },
+        max_monthly_rent_won: { type: "integer", description: "월세 상한(원)" },
+        min_area_m2: { type: "number", description: "최소 면적(㎡, 전용면적 우선)" },
+        max_area_m2: { type: "number", description: "최대 면적(㎡)" },
+        sort: { type: "string", enum: ["deposit", "rent", "area", "recent"], default: "deposit", description: "정렬 기준" },
+        page: { type: "integer", minimum: 1, default: 1, description: "페이지 번호" },
+        size: { type: "integer", minimum: 1, maximum: 50, default: 20, description: "페이지당 건수(최대 50)" },
+        limit: { type: "integer", minimum: 1, maximum: 50, description: "size의 별칭(최대 50)" },
+      },
+    },
+  },
+  {
     name: "list_auctions",
     description: "법원경매 물건 목록을 조회한다. 가입 후 무료.",
     inputSchema: {
@@ -1002,6 +1046,7 @@ const AGENT_TOOLS = [
 async function agentCallTool(name: string, args: Record<string, unknown>) {
   switch (name) {
     case "search_listings": return agentSearchListings(args);
+    case "search_rentals": return agentSearchRentals(args);
     case "list_auctions": return agentListAuctions(args);
     case "get_auction": return agentGetAuction(String(args.docid ?? ""));
     case "list_onbid": return agentListOnbid(args);
@@ -1082,6 +1127,7 @@ function agentOpenApi(): Record<string, unknown> {
     servers: [{ url: "https://tvrfrgozfoiucoeojrta.supabase.co/functions/v1/data/agent" }],
     paths: {
       "/api/search-listings": { get: { summary: "매물 검색(무료)", parameters: ["districts", "dong", "q", "budget_won", "kind", "min_area_m2", "max_area_m2", "zones", "min_road_width_m", "sort", "page", "size"].map((name) => ({ name, in: "query", schema: { type: "string" } })) } },
+      "/api/rentals": { get: { summary: "임대 매물(전세·월세) 검색(무료)" } },
       "/api/auctions": { get: { summary: "법원경매 목록(무료)" } },
       "/api/auctions/{docid}": { get: { summary: "법원경매 기본 상세(무료)" } },
       "/api/onbid": { get: { summary: "온비드 공매 목록(무료)" } },
@@ -1110,7 +1156,7 @@ async function agentHandle(request: Request, url: URL, path: string, cacheable: 
         "# Teojabi Agent API",
         `MCP endpoint: ${new URL("/functions/v1/data/agent/mcp", Deno.env.get("SUPABASE_URL") || "https://tvrfrgozfoiucoeojrta.supabase.co").toString()}`,
         `OpenAPI: ${new URL("/functions/v1/data/agent/openapi.json", Deno.env.get("SUPABASE_URL") || "https://tvrfrgozfoiucoeojrta.supabase.co").toString()}`,
-        "Free read-only tools (signup required for tool calls): search_listings, list_auctions, get_auction, list_onbid, get_onbid, get_parcel_basic, get_parcel_details, get_nearby_transactions, get_commercial.",
+        "Free read-only tools (signup required for tool calls): search_listings, search_rentals, list_auctions, get_auction, list_onbid, get_onbid, get_parcel_basic, get_parcel_details, get_nearby_transactions, get_commercial.",
         "Signup/API key page: https://teojabi.com/agent.html",
         AGENT_DISCLAIMER,
       ].join("\n"));
@@ -1122,6 +1168,9 @@ async function agentHandle(request: Request, url: URL, path: string, cacheable: 
     if (!auth.ok) return agentJson(auth.body, auth.status, false, extra);
     if (path === "/agent/api/search-listings") {
       return agentJson(await agentSearchListings(agentQueryArgs(params)), 200, cacheable, extra);
+    }
+    if (path === "/agent/api/rentals") {
+      return agentJson(await agentSearchRentals(agentQueryArgs(params)), 200, cacheable, extra);
     }
     if (path === "/agent/api/auctions") {
       return agentJson(await agentListAuctions(agentQueryArgs(params)), 200, cacheable, extra);
@@ -1192,6 +1241,9 @@ Deno.serve(async (request: Request) => {
     if (path === "/api/health") return json({ status: "ready", at: new Date().toISOString() }, 200, origin);
     if (path === "/api/runtime") {
       return json({ clientId: NAVER_MAP_CLIENT_ID, authMode: "current", accountApiBase: ACCOUNT_API_BASE }, 200, origin);
+    }
+    if (path === "/api/rentals") {
+      return json(await agentSearchRentals(agentQueryArgs(params)), 200, origin);
     }
 
     const snaps = await loadSnapshots();
