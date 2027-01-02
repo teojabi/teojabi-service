@@ -91,7 +91,13 @@ REVOKE ALL ON FUNCTION public.teojabi_agent_api_key_verify(text) FROM PUBLIC;
 
 DO $$
 BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    EXECUTE 'REVOKE ALL ON FUNCTION public.teojabi_agent_api_key_verify(text) FROM anon';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    EXECUTE 'REVOKE ALL ON FUNCTION public.teojabi_agent_api_key_verify(text) FROM authenticated';
+  END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
-    GRANT EXECUTE ON FUNCTION public.teojabi_agent_api_key_verify(text) TO service_role;
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.teojabi_agent_api_key_verify(text) TO service_role';
   END IF;
 END $$;

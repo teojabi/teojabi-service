@@ -28,17 +28,17 @@ STABLE
 SECURITY INVOKER
 AS $function$
 DECLARE
-  v_page integer := greatest(coalesce(p_page, 1), 1);
+  v_page integer := least(greatest(coalesce(p_page, 1), 1), 500);
   v_size integer := least(greatest(coalesce(p_size, 20), 1), 50);
   v_sort text := lower(coalesce(nullif(trim(p_sort), ''), 'price'));
-  v_q text := nullif(trim(coalesce(p_q, '')), '');
-  v_dong text := nullif(trim(coalesce(p_dong, '')), '');
+  v_q text := left(nullif(trim(coalesce(p_q, '')), ''), 80);
+  v_dong text := left(nullif(trim(coalesce(p_dong, '')), ''), 40);
   v_kind text := nullif(lower(trim(coalesce(p_kind, ''))), '');
   v_districts text[] := array(
-    select trim(x) from unnest(coalesce(p_districts, '{}'::text[])) x where trim(x) <> ''
+    select trim(x) from unnest(coalesce(p_districts, '{}'::text[])) x where trim(x) <> '' limit 25
   );
   v_zones text[] := array(
-    select trim(x) from unnest(coalesce(p_zones, '{}'::text[])) x where trim(x) <> ''
+    select trim(x) from unnest(coalesce(p_zones, '{}'::text[])) x where trim(x) <> '' limit 10
   );
   v_batch_at timestamptz;
   v_top_updated_at timestamptz;
@@ -263,16 +263,22 @@ BEGIN
 END;
 $function$;
 
--- 공개 Edge Function은 service_role로만 이 함수를 호출한다.
+-- 공개 Edge Function/백엔드는 service_role로만 이 함수를 호출한다.
+-- Supabase 기본값은 public 스키마 함수에 anon/authenticated 실행 권한을 줄 수 있으므로
+-- PUBLIC뿐 아니라 anon/authenticated에서도 명시적으로 회수한다.
 REVOKE ALL ON FUNCTION public.teojabi_agent_search_listings(
   text[], text, text, bigint, text, numeric, numeric, text[], numeric, text, integer, integer
 ) FROM PUBLIC;
 
 DO $$
 BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    EXECUTE 'REVOKE ALL ON FUNCTION public.teojabi_agent_search_listings(text[], text, text, bigint, text, numeric, numeric, text[], numeric, text, integer, integer) FROM anon';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    EXECUTE 'REVOKE ALL ON FUNCTION public.teojabi_agent_search_listings(text[], text, text, bigint, text, numeric, numeric, text[], numeric, text, integer, integer) FROM authenticated';
+  END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
-    GRANT EXECUTE ON FUNCTION public.teojabi_agent_search_listings(
-      text[], text, text, bigint, text, numeric, numeric, text[], numeric, text, integer, integer
-    ) TO service_role;
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.teojabi_agent_search_listings(text[], text, text, bigint, text, numeric, numeric, text[], numeric, text, integer, integer) TO service_role';
   END IF;
 END $$;

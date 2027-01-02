@@ -128,7 +128,19 @@ Authorization: Bearer tj_live_<prefix>_<secret>
 5. `frontend` 배포(`agent.html`, 홈 링크).
 6. `https://teojabi.com/agent.html`에서 로그인 → 키 발급 → MCP `tools/call(search_listings)` 확인.
 
-## 5. 주의사항
+## 5. 보안 점검 결과
+
+- API 키는 원문 저장 없이 SHA-256 해시만 저장하며, 발급 응답에서 1회만 노출한다.
+- `api_key`·`api_usage_daily`는 RLS 활성화, anon/authenticated 권한 회수, `service_role`만 접근한다.
+- `teojabi_agent_search_listings`, `teojabi_agent_api_key_verify`는 PUBLIC/anon/authenticated 실행 권한을 회수하고 `service_role`만 실행한다.
+- 에이전트 데이터 API는 모두 API 키를 요구한다. 공개되는 것은 `health`, `openapi.json`, `llms.txt`, MCP `initialize`/`tools/list`뿐이며 이들에는 데이터가 없다.
+- API 키는 `Authorization: Bearer` 또는 `X-API-Key` 헤더로만 받는다. 쿼리스트링에 키를 넣지 않는다.
+- 키별 분당 60회·하루 1,000회, IP 분당 300회(백엔드 기본), 목록 최대 50건, 검색 입력 길이/배열 상한으로 남용을 제한한다.
+- 검색 RPC 입력은 검색어 80자, 동 40자, 자치구 25개, 용도지역 10개, 페이지 500으로 제한한다.
+- 응답에서 경매/공매 `raw` 컬럼과 내부 파일 경로(`raw_file`)는 제외한다.
+- 남은 확인 사항: 기존 `teojabi_*` RPC 다수가 아직 `anon` 실행 권한을 갖고 있다(기존 구조). 새 키 기반 접근제어를 우회하지 못하도록 별도로 `service_role` 전용으로 정리하는 것을 권장한다. 계정 삭제 시 API 키 자동 폐기(FK 또는 검증 시 사용자 존재 확인)도 추가 권장한다.
+
+## 6. 주의사항
 
 - 기존 NestJS `/api/v1/public-data`(가짜 공시지가·실거래가 반환)는 에이전트에 노출하지 않는다.
 - `data` Edge의 기존 `PREMIUM_PREFIXES` 403 정책은 유지한다. 에이전트는 `/agent/*`만 사용한다.
