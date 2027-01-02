@@ -218,25 +218,40 @@ function syncAssistant(){
   else assistantControls?.close?.();
 }
 function home() {
-  return `<section class="home"><div class="intro"><div><span class="eyebrow">YOUR NEXT PLACE, TEOJABI</span><h1>서울 건물·토지,<br>찾는 것부터 신축 검토까지</h1></div><div class="intro-brand"><span class="home-symbol" role="img" aria-label="터잡이 로고마크"></span><p class="lead">원하는 공간을 찾는 일도,<br> 내 공간을 다시 바라보는 일도.<br> 터잡이에서 차근차근 시작하세요.</p></div></div>
+  return `<section class="home"><div class="intro"><div><span class="eyebrow">YOUR NEXT PLACE, TEOJABI · FOR HUMANS &amp; AI AGENTS</span><h1>서울 부동산 데이터,<br>사람은 웹에서,<br>AI 에이전트는 API·MCP로</h1></div><div class="intro-brand"><span class="home-symbol" role="img" aria-label="터잡이 로고마크"></span><p class="lead">원하는 공간을 찾는 일도,<br> 에이전트가 데이터를 검토하는 일도.<br> 터잡이에서 시작하세요.</p></div></div>
     <button type="button" class="assistant-banner" data-action="assistant" aria-label="AI 터잡이 비서 열기"><span class="assistant-banner-icon" aria-hidden="true">${ASSISTANT_ROBOT}</span><span class="assistant-banner-main"><span class="assistant-banner-text"><b>AI와 함께 맞춤 설정하고<br>매물을 찾아보세요.</b></span><span class="assistant-banner-cta">시작하기 <span class="circle">${arrow}</span></span></span><small class="assistant-banner-desc">"종로구 상업지역 100억 이하 도로 6m" 처럼 편하게 물어보세요.</small></button>
     <section class="activity-section" id="market-activity" aria-label="보유 자료 현황" aria-live="polite">${activity()}</section>
     <div class="entry-grid"><button class="entry entry-primary" data-action="find"><span class="entry-tag">FIND YOUR BUILDING</span><h2>마음에 드는<br>건물을 찾고 싶어요.</h2><p>목적과 예산, 원하는 지역부터 알려주세요.<br>경매·공매 물건을 함께 찾아드립니다.</p><span class="entry-cta">건물 찾기 시작 <span class="circle">${arrow}</span></span>${buildingArt}</button>
     <button class="entry entry-secondary" data-action="analyze"><span class="entry-tag">UNDERSTAND YOUR PLACE</span><h2>건물과 토지를<br>살펴보고 싶어요.</h2><p>신축할 필지의 현황과 확인할 자료를 함께 봐요.<br>지구단위계획구역이면 기준 용적률·건폐율·높이 제한까지 함께 확인해요.</p><span class="entry-cta">신축 검토 시작 <span class="circle">${arrow}</span></span>${parcelArt}</button></div>
     <div class="home-browse"><p class="home-note"><span>i</span>확인된 정보로 살펴보고, 확인이 필요한 부분은 구분해 알려드려요.</p><button class="outline" data-action="browse">터잡이 선별 매물 둘러보기 ↗</button><button class="outline" data-action="preview-member">내 보관함 미리보기</button></div>
+    <section class="home-agent" aria-labelledby="home-agent-title">
+      <span class="eyebrow">FOR AI AGENTS</span>
+      <h2 id="home-agent-title">AI 에이전트가 직접 호출하는<br>서울 부동산 데이터</h2>
+      <p>매물·경매·공매·필지·주변 거래·상권 데이터를 MCP와 REST API로 연결하세요. 에이전트가 근거 데이터를 직접 조회하고 검토할 수 있습니다.</p>
+      <ul class="home-about-list">
+        <li><b>매물 검색</b> 자치구·예산·면적·용도·용도지역·도로폭 조건 검색. 주소·PNU·원 단위 가격 포함.</li>
+        <li><b>경매·공매</b> 법원경매·온비드 공매의 목록과 권리·비고·임대차·등기·점유·결과 이력.</li>
+        <li><b>필지·계획</b> 공부 요약과 용도지역·도로폭, 지구단위계획 필지값 및 근거 URL.</li>
+        <li><b>주변 환경</b> 디스코 참고 거래 사례와 상권 매출·유동인구·점포 데이터.</li>
+        <li><b>투명한 응답</b> source·retrieved_at·freshness_status·verification_required·disclaimer 포함.</li>
+      </ul>
+      <div class="home-agent-actions"><a class="primary-button" href="./agent.html">에이전트 API 무료로 시작</a><a class="outline" href="./agent.html#tools">제공 도구 보기</a></div>
+      <p class="home-agent-note">베타 기간에는 가입 후 모든 에이전트 도구를 무료로 이용할 수 있습니다. 외부 출처 데이터는 source와 retrieved_at으로 구분해 제공합니다.</p>
+    </section>
     ${homeAbout()}</section>`;
 }
 
 function homeAbout() {
   return `<section class="home-about" aria-labelledby="home-about-title"><h2 id="home-about-title">터잡이는 어떤 서비스인가요?</h2>
-    <p>터잡이는 서울의 건물·토지 매물을 찾아주는 서비스입니다. 원하는 조건을 설정하면 일반매물과 경매·공매 물건을 한 화면에서 찾아드립니다.</p>
+    <p>터잡이는 서울의 건물·토지 매물과 공공·외부 출처 데이터를 결합해 제공하는 부동산 데이터 플랫폼입니다. 웹 서비스와 별개로, 가입한 사용자의 AI 에이전트가 MCP 또는 REST API로 데이터를 조회할 수 있습니다.</p>
     <ul class="home-about-list">
       <li><b>찾기</b> 조건에 맞는 일반매물·경매·공매를 지도와 목록으로 함께 봐요.</li>
       <li><b>비교</b> 주변 실거래와 대지면적·연면적을 나란히 비교해요.</li>
       <li><b>검토</b> 용도지역·용적률·건폐율·높이 등 건축 조건을 살펴봐요.</li>
       <li><b>알림</b> 조건을 저장하면 새 매물과 임박한 경매·공매를 알려드려요.</li>
+      <li><b>연결</b> AI 에이전트가 MCP·API로 매물·경매·공매·필지·상권 데이터를 직접 조회해요.</li>
     </ul>
-    <p>서비스 정의와 데이터·분석 기준은 <a href="./about">터잡이 소개</a>에서 확인할 수 있어요.</p></section>`;
+    <p>서비스 정의와 데이터·분석 기준은 <a href="./about">터잡이 소개</a>, 에이전트 연동은 <a href="./agent.html">에이전트 API</a>에서 확인할 수 있어요.</p></section>`;
 }
 
 function purpose() {
