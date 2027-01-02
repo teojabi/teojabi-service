@@ -1,8 +1,8 @@
 {
   "name": "Teojabi Agent MCP",
   "title": "Teojabi Agent MCP",
-  "description": "Seoul and Gyeonggi commercial real estate data for AI agents: sale and rent listings, court and public auctions, parcel records, nearby transactions, and commercial-area estimates.",
-  "version": "1.0.0",
+  "description": "Seoul and Gyeonggi commercial real estate data for AI agents: sale and rent listings, court and public auctions, parcel records, nearby transactions, and commercial-area estimates. Read-only tools work without a key.",
+  "version": "1.0.1",
   "protocolVersion": "2025-03-26",
   "url": "https://api.teojabi.com/api/v1/agent/mcp",
   "serverUrl": "https://api.teojabi.com/api/v1/agent/mcp",
@@ -10,8 +10,8 @@
     "type": "streamable-http"
   },
   "authentication": {
-    "type": "bearer",
-    "description": "Free beta API key. Sign up and issue a key at https://teojabi.com/agent.html. Send Authorization: Bearer <key>."
+    "type": "none",
+    "description": "Read-only tools are public and need no key (IP/rate limited). Optional free API key from https://teojabi.com/agent.html adds higher limits and is required only for save_to_favorites. Send Authorization: Bearer <key> when using a key."
   },
   "documentationUrl": "https://teojabi.com/agent.html",
   "openApiUrl": "https://api.teojabi.com/api/v1/agent/openapi.json",

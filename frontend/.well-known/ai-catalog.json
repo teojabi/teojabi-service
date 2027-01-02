@@ -11,7 +11,7 @@
       "type": "application/mcp-server-card+json",
       "url": "https://teojabi.com/mcp-server-card.json",
       "displayName": "Teojabi Agent MCP",
-      "description": "Seoul and Gyeonggi commercial real estate data for AI agents: sale and rent listings, auctions, parcel records, nearby transactions, and commercial-area estimates.",
+      "description": "Seoul and Gyeonggi commercial real estate data for AI agents: sale and rent listings, auctions, parcel records, nearby transactions, and commercial-area estimates. Read-only tools work without a key.",
       "representativeQueries": [
         "Find commercial buildings for sale in Gangnam-gu, Seoul",
         "Find monthly-rent offices in Mapo-gu under 1 million KRW per month",

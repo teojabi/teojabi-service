@@ -8,13 +8,17 @@ Teojabi exposes Seoul and Gyeonggi commercial real-estate data to AI agents thro
 
 - Website: https://teojabi.com/
 - Agent guide: https://teojabi.com/agent.html
+- Agent guide (English): https://teojabi.com/agent-en.html
+- High-intent Q&A: https://teojabi.com/agent-faq.html
+- Data pages (district rent/sale stats, auction/onbid stats): https://teojabi.com/data/
+- Monthly market report: https://teojabi.com/reports/2027-01-seoul-commercial-report.html
 - Remote MCP (Streamable HTTP): https://api.teojabi.com/api/v1/agent/mcp
 - OpenAPI: https://api.teojabi.com/api/v1/agent/openapi.json
-- Agent-readable summary: https://teojabi.com/llms.txt
+- Agent-readable summary: https://teojabi.com/llms.txt and https://api.teojabi.com/api/v1/agent/llms.txt
 - AI catalog: https://teojabi.com/.well-known/ai-catalog.json
 - MCP server card: https://teojabi.com/mcp-server-card.json
 
-Beta access is free. Create a free API key at https://teojabi.com/agent.html, then send `Authorization: Bearer <API_KEY>`. Responses include source, timestamps, freshness status, and a verification disclaimer. Listing addresses can be neighborhood-level and coordinates are estimated; verify official records and the site before any transaction.
+Beta access is free. Read-only MCP tools can be called without a key (IP rate limited). A free API key from https://teojabi.com/agent.html adds key-based quotas and is required for `save_to_favorites`; send `Authorization: Bearer <API_KEY>`. Responses include source, timestamps, freshness status, and a verification disclaimer. Listing addresses can be neighborhood-level and coordinates are estimated; verify official records and the site before any transaction.
 
 ## 기술 스택
 

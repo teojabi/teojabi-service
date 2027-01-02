@@ -44,18 +44,23 @@ export class AgentController {
     if (method === 'ping') return res.json({ jsonrpc: '2.0', id, result: {} });
     if (method === 'tools/list') return res.json({ jsonrpc: '2.0', id, result: { tools: this.agent.tools() } });
     if (method === 'tools/call') {
-      const auth = await this.agent.authenticate(req);
-      if (!auth.ok) {
-        return res.status(auth.status).json({
-          jsonrpc: '2.0',
-          id,
-          error: { code: -32001, message: String(auth.body.message || 'authentication required'), data: { status: auth.status, signup_url: SIGNUP_URL } },
-        });
-      }
       const name = String(body?.params?.name ?? '');
+      const hasKey = Boolean(String(req.headers?.authorization || req.headers?.['x-api-key'] || '').trim());
+      const requiresKey = name === 'save_to_favorites';
+      let auth: any = null;
+      if (hasKey || requiresKey) {
+        auth = await this.agent.authenticate(req);
+        if (!auth.ok) {
+          return res.status(auth.status).json({
+            jsonrpc: '2.0',
+            id,
+            error: { code: -32001, message: String(auth.body.message || 'authentication required'), data: { status: auth.status, signup_url: SIGNUP_URL } },
+          });
+        }
+      }
       const args = body?.params?.arguments && typeof body.params.arguments === 'object' ? body.params.arguments : {};
       try {
-        const result = await this.agent.callTool(name, args, auth.userId);
+        const result = await this.agent.callTool(name, args, auth?.userId);
         return res.json({
           jsonrpc: '2.0',
           id,

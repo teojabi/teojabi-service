@@ -1103,19 +1103,22 @@ async function agentHandleMcp(request: Request): Promise<Response> {
   if (method === "ping") return agentJson({ jsonrpc: "2.0", id, result: {} });
   if (method === "tools/list") return agentJson({ jsonrpc: "2.0", id, result: { tools: AGENT_TOOLS_META } });
   if (method === "tools/call") {
-    const auth = await agentRequireAuth(request);
-    if (!auth.ok) {
-      return agentJson({
-        jsonrpc: "2.0",
-        id,
-        error: {
-          code: -32001,
-          message: String(auth.body.message || "authentication required"),
-          data: { status: auth.status, signup_url: AGENT_SIGNUP_URL },
-        },
-      }, auth.status);
-    }
     const name = String(payload?.params?.name ?? "");
+    const hasKey = Boolean(agentBearer(request));
+    if (hasKey) {
+      const auth = await agentRequireAuth(request);
+      if (!auth.ok) {
+        return agentJson({
+          jsonrpc: "2.0",
+          id,
+          error: {
+            code: -32001,
+            message: String(auth.body.message || "authentication required"),
+            data: { status: auth.status, signup_url: AGENT_SIGNUP_URL },
+          },
+        }, auth.status);
+      }
+    }
     const args = payload?.params?.arguments && typeof payload.params.arguments === "object" ? payload.params.arguments : {};
     try {
       const result = await agentCallTool(name, args);
