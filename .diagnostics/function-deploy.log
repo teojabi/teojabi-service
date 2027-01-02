@@ -1,0 +1,21 @@
+=== deploy auction ===
+Warning: --project-ref is deprecated and will be removed in v4. Use --remote=<ref> instead
+Target: project tvrfrgozfoiucoeojrta
+Confirmed by --yes: Deploy 1 Function on project tvrfrgozfoiucoeojrta
+unexpected list functions status 401: {"message":"Invalid access token"}
+Try rerunning the command with --debug to troubleshoot the error.
+auction_exit=1
+=== deploy onbid ===
+Warning: --project-ref is deprecated and will be removed in v4. Use --remote=<ref> instead
+Target: project tvrfrgozfoiucoeojrta
+Confirmed by --yes: Deploy 1 Function on project tvrfrgozfoiucoeojrta
+unexpected list functions status 401: {"message":"Invalid access token"}
+Try rerunning the command with --debug to troubleshoot the error.
+onbid_exit=1
+=== deploy data ===
+Warning: --project-ref is deprecated and will be removed in v4. Use --remote=<ref> instead
+Target: project tvrfrgozfoiucoeojrta
+Confirmed by --yes: Deploy 1 Function on project tvrfrgozfoiucoeojrta
+unexpected list functions status 401: {"message":"Invalid access token"}
+Try rerunning the command with --debug to troubleshoot the error.
+data_exit=1
