@@ -165,7 +165,7 @@
         <button class="agent-copy-inline" type="button" data-copy-target="mcp-config">복사</button>
         <pre class="agent-code-block" id="mcp-config"></pre>
       </div>
-      <p class="agent-note">클라이언트가 원격 URL을 직접 지원하지 않으면 <code>npx -y mcp-remote</code>로 연결할 수 있습니다.</p>
+      <p class="agent-note">클라이언트가 원격 URL을 직접 지원하지 않으면 <code>npx -y mcp-remote</code>로 연결할 수 있습니다. Python 기본 <code>urllib</code> 등 일부 스크립트 클라이언트는 보안 정책으로 403이 날 수 있으니 애플리케이션 User-Agent를 지정해 주세요.</p>
       <div class="agent-code-wrap">
         <button class="agent-copy-inline" type="button" data-copy-target="mcp-remote">복사</button>
         <pre class="agent-code-block" id="mcp-remote"></pre>
