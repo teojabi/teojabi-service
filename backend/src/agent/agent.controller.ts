@@ -24,6 +24,7 @@ export class AgentController {
 
   @Post('mcp')
   async mcp(@Req() req: Request, @Body() body: any, @Res() res: Response) {
+    res.status(200);
     const id = body?.id ?? null;
     const method = String(body?.method ?? '');
     if (!id && method.startsWith('notifications/')) {
