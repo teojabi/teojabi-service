@@ -232,7 +232,7 @@ function home() {
         <li><b>매물 검색</b> 자치구·예산·면적·용도·용도지역·도로폭 조건 검색. 주소·PNU·원 단위 가격 포함.</li>
         <li><b>경매·공매</b> 법원경매·온비드 공매의 목록과 권리·비고·임대차·등기·점유·결과 이력.</li>
         <li><b>필지·계획</b> 공부 요약과 용도지역·도로폭, 지구단위계획 필지값 및 근거 URL.</li>
-        <li><b>주변 환경</b> 디스코 참고 거래 사례와 상권 매출·유동인구·점포 데이터.</li>
+        <li><b>주변 환경</b> 주변 거래 참고 사례와 상권 매출·유동인구·점포 데이터.</li>
         <li><b>투명한 응답</b> source·retrieved_at·freshness_status·verification_required·disclaimer 포함.</li>
       </ul>
       <div class="home-agent-actions"><a class="primary-button" href="./agent.html">에이전트 API 무료로 시작</a><a class="outline" href="./agent.html#tools">제공 도구 보기</a></div>

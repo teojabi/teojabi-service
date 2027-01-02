@@ -452,10 +452,10 @@ export class AgentService {
     const lng = num(args.lng);
     let listing: any = null;
     if (id) {
-      if (!/^(?:(?:naver|naver-land):\d{1,30}|premium:[a-f0-9-]{36}|auction:[A-Za-z0-9]{4,40}|onbid:[A-Za-z0-9:._-]{4,80})$/.test(id)) {
-        return this.contract({ status: 'invalid', reason: 'INVALID_LISTING_ID' }, 'disco_raw', null);
+      if (!/^(?:(?:listing|naver|naver-land):\d{1,30}|premium:[a-f0-9-]{36}|auction:[A-Za-z0-9]{4,40}|onbid:[A-Za-z0-9:._-]{4,80})$/.test(id)) {
+        return this.contract({ status: 'invalid', reason: 'INVALID_LISTING_ID' }, 'market_reference', null);
       }
-      if (id.startsWith('naver:') || id.startsWith('naver-land:')) {
+      if (id.startsWith('listing:') || id.startsWith('naver:') || id.startsWith('naver-land:')) {
         const raw = await this.rpc<any>('teojabi_naver_listing', { p_num: id.split(':').slice(1).join(':') });
         if (raw?.status === 'ready') {
           listing = {
@@ -484,14 +484,14 @@ export class AgentService {
       }
       listing = { id, pnu, position: { lat, lng }, kind: args.kind === 'land' ? 'land' : 'building' };
     }
-    if (!listing || !listing.position) return this.contract({ status: 'missing', cases: [] }, 'disco_raw', null);
+    if (!listing || !listing.position) return this.contract({ status: 'missing', cases: [] }, 'market_reference', null);
     const raw = await this.rpc<any>('teojabi_nearby_transactions', { p_query: listing.position });
     if (!raw || raw.status !== 'ready') throw new Error('Nearby data unavailable');
     const updatedAt = await this.latestColumn('disco_raw', 'crawled_at');
     const rows = Array.isArray(raw.rows) ? raw.rows : [];
     const cases = rows.slice(0, 5).map((row: any) => ({
-      id: row.id == null ? null : `disco_raw:${row.id}`,
-      source: 'disco_raw',
+      id: row.id == null ? null : `transaction:${row.id}`,
+      source: 'market_reference',
       pnu: row.pnu ?? null,
       deal_date: row.y ?? null,
       kind: String(row.t) === '1' ? 'land' : String(row.t) === '5' ? 'building' : null,
@@ -513,7 +513,7 @@ export class AgentService {
       radius_m: 1000,
       window_months: 36,
       cases,
-    }, 'disco_raw', updatedAt);
+    }, 'market_reference', updatedAt);
   }
   tools() {
     return [
@@ -609,7 +609,7 @@ export class AgentService {
       },
       {
         name: 'get_nearby_transactions',
-        description: '매물·좌표 주변 실거래 참고 사례를 조회한다. 디스코(제3자) 기반. 가입 후 무료.',
+        description: '매물·좌표 주변 거래 참고 사례를 조회한다. 외부 수집 데이터 기반이며 취소 여부가 unconfirmed일 수 있다. 가입 후 무료.',
         inputSchema: {
           type: 'object',
           properties: {

@@ -672,8 +672,8 @@ async function agentNearbyTransactions(args: Record<string, unknown> = {}) {
   const data = catalog(snaps);
   let listing: any = null;
   if (id) {
-    if (!/^(?:(?:naver|naver-land):\d{1,30}|premium:[a-f0-9-]{36}|auction:[A-Za-z0-9]{4,40}|onbid:[A-Za-z0-9:._-]{4,80})$/.test(id)) {
-      return agentContract({ status: "invalid", reason: "INVALID_LISTING_ID" }, "disco_raw", null);
+    if (!/^(?:(?:listing|naver|naver-land):\d{1,30}|premium:[a-f0-9-]{36}|auction:[A-Za-z0-9]{4,40}|onbid:[A-Za-z0-9:._-]{4,80})$/.test(id)) {
+      return agentContract({ status: "invalid", reason: "INVALID_LISTING_ID" }, "market_reference", null);
     }
     listing = await findListingEdge(db, data, id);
   } else if (lat != null && lng != null && Number.isFinite(lat) && Number.isFinite(lng)) {
@@ -692,7 +692,7 @@ async function agentNearbyTransactions(args: Record<string, unknown> = {}) {
     };
   }
   if (!listing || !listing.position) {
-    return agentContract({ status: "missing", cases: [] }, "disco_raw", null);
+    return agentContract({ status: "missing", cases: [] }, "market_reference", null);
   }
   const { data: txRaw, error } = await db.rpc("teojabi_nearby_transactions", { p_query: listing.position });
   if (error) throw error;
@@ -701,8 +701,8 @@ async function agentNearbyTransactions(args: Record<string, unknown> = {}) {
   const result = nearbyTransactions(listing, adapted.records, adapted.context, { matchKind: false, onePerParcel: true });
   const updatedAt = await latestCrawledAt("disco_raw");
   const cases = Array.isArray(result.cases) ? result.cases.map((item: any) => ({
-    id: item.id,
-    source: "disco_raw",
+    id: item.id == null ? null : `transaction:${String(item.id).replace(/^disco_raw:/, "")}`,
+    source: "market_reference",
     pnu: item.pnu,
     deal_date: item.dealDate,
     date_precision: item.datePrecision,
@@ -731,7 +731,7 @@ async function agentNearbyTransactions(args: Record<string, unknown> = {}) {
       window_months: result.windowMonths ?? 36,
       cases,
     },
-    "disco_raw",
+    "market_reference",
     updatedAt,
   );
 }
@@ -858,7 +858,7 @@ async function agentParcelDetails(pnu: string) {
 const AGENT_TOOLS = [
   {
     name: "search_listings",
-    description: "서울 상업용 매물을 조건으로 검색한다. 가입 후 무료. 주소·PNU·원 단위 가격 포함. 외부 수집(네이버) 데이터이며 freshness_status와 source를 함께 반환한다.",
+    description: "서울 상업용 매물을 조건으로 검색한다. 가입 후 무료. 주소·PNU·원 단위 가격 포함. 외부 수집 매물 데이터이며 freshness_status와 source를 함께 반환한다.",
     inputSchema: {
       type: "object",
       properties: {
@@ -964,11 +964,11 @@ const AGENT_TOOLS = [
   },
   {
     name: "get_nearby_transactions",
-    description: "매물 ID 또는 좌표 주변의 실거래 참고 사례를 조회한다. 디스코(제3자) 기반이며 취소 여부는 unconfirmed일 수 있다. source·retrieved_at을 포함한다.",
+    description: "매물 ID 또는 좌표 주변의 거래 참고 사례를 조회한다. 외부 수집 데이터 기반이며 취소 여부는 unconfirmed일 수 있다. source·retrieved_at을 포함한다.",
     inputSchema: {
       type: "object",
       properties: {
-        id: { type: "string", description: "naver:<번호>, auction:<docid>, onbid:<key> 등" },
+        id: { type: "string", description: "listing:<번호>, auction:<docid>, onbid:<key> 등" },
         lat: { type: "number" },
         lng: { type: "number" },
         pnu: { type: "string", description: "좌표 조회 시 선택 PNU(19자리)" },

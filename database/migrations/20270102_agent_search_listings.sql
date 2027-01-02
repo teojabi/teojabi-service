@@ -160,7 +160,7 @@ BEGIN
     end,
     jsonb_build_object(
       'status', 'ready',
-      'source', 'naver',
+      'source', 'external_listing',
       'source_type', 'external_listing',
       'retrieved_at', coalesce(v_batch_at, (select max(first_seen_at) from base)),
       'updated_at', coalesce(v_batch_at, (select max(first_seen_at) from base)),
@@ -178,7 +178,7 @@ BEGIN
       'size', v_size,
       'has_more', (select total from counted) > v_page * v_size,
       'provenance', jsonb_build_object(
-        'source', 'naver',
+        'source', 'external_listing',
         'source_type', 'external_listing',
         'original_fields', jsonb_build_array(
           'source_id', 'address', 'pnu', 'land_area_m2', 'floor_area_m2',
@@ -186,11 +186,11 @@ BEGIN
           'approval_date', 'usage_name'
         ),
         'derived_fields', jsonb_build_object(
-          'id', 'naver:<매물번호>',
+          'id', 'listing:<매물번호>',
           'price_won', '거래가격(억원) × 100,000,000 반올림',
           'price_display', 'price_won 표시용 문자열',
           'pnu_status', 'pnu 19자리 형식 검사',
-          'freshness_status', 'teojabi_naver_sync_state.completed_at 기준 72시간'
+          'freshness_status', '일일 수집 배치 완료 시각 기준 72시간'
         ),
         'units', jsonb_build_object(
           'price_won', 'KRW',
@@ -199,13 +199,13 @@ BEGIN
           'floor_area_m2', '㎡',
           'road_width_m', 'm'
         ),
-        'retrieved_at_basis', case when v_batch_at is null then 'first_seen_at' else 'teojabi_naver_sync_state.completed_at' end
+        'retrieved_at_basis', case when v_batch_at is null then 'first_seen_at' else 'batch_completed_at' end
       ),
       'rows', coalesce((
         select jsonb_agg(
           jsonb_build_object(
-            'id', 'naver:' || p.source_id,
-            'source', 'naver',
+            'id', 'listing:' || p.source_id,
+            'source', 'external_listing',
             'source_type', 'external_listing',
             'source_id', p.source_id,
             'listing_status', p.listing_status,
