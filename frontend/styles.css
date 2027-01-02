@@ -1074,3 +1074,8 @@ body.architect-lightbox-open{overflow:hidden}
 html[data-theme="dark"] .rental-badge{background:rgba(96,165,250,.16);color:#bfdbfe}
 .rental-card h2{font-size:19px}
 @media(max-width:700px){.rent-criteria-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.rent-criteria-grid>label:first-child{grid-column:1/-1}}
+
+.map-price.rental-pin{min-width:86px;padding:7px 9px;line-height:1.25}
+.rental-pin .map-pin-price{font-size:12px;font-weight:700}
+.map-pin-rent{display:block;font-size:11px;font-weight:600;line-height:1.2}
+.rental-pin .map-pin-area{font-size:10.5px}

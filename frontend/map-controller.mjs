@@ -141,6 +141,7 @@ export function mountStreetPreview(host, position) {
   return ()=>{closed=true;if(fit)window.removeEventListener('resize',fit);try{if(n&&pano)for(const l of listeners)n.Event.removeListener(l);}catch{/* partial SDK */}try{pano?.destroy?.();}catch{/* partial SDK */}};
 }
 const formatPrice=won=>won>0?`${(won/1e8).toLocaleString('ko-KR',{maximumFractionDigits:2})}억`:'가격 확인 중';
+const shortWon=value=>{const n=Number(value);if(!Number.isFinite(n)||n<=0)return '0';if(n>=1e8)return `${(n/1e8).toLocaleString('ko-KR',{maximumFractionDigits:2})}억`;if(n>=1e4)return `${Math.floor(n/1e4).toLocaleString('ko-KR')}만`;return `${n.toLocaleString('ko-KR')}원`;};
 // 경매 매각기일·공매 입찰마감을 YYYY-MM-DD로 맞춘다. (공매는 YYYYMMDDHHMI)
 const saleDateOf=item=>{
   if(item?.cohort==='auction')return String(item?.auction?.saleDate||'');
@@ -200,8 +201,25 @@ export class ListingMap {
     const price=document.createElement('strong'),area=document.createElement('span'),badge=document.createElement('span');
     price.className='map-pin-price';area.className='map-pin-area';
     badge.className='map-pin-badge';badge.textContent='⭐';badge.setAttribute('aria-hidden','true');
-    const label=item.cohort==='auction'?'경매 물건':item.cohort==='onbid'?'공매 물건':'네이버 매물';
+    const label=item.cohort==='auction'?'경매 물건':item.cohort==='onbid'?'공매 물건':item.cohort==='rental'?'임대 매물':'네이버 매물';
     element.title=label;
+    if(item.cohort==='rental'){
+      const r=item.rental||{};
+      element.classList.add('rental-pin');
+      price.textContent=r.dealType==='월세'?`보증금 ${shortWon(r.depositWon)}`:`전세 ${shortWon(r.depositWon)}`;
+      const monthly=document.createElement('span');monthly.className='map-pin-rent';
+      if(r.dealType==='월세')monthly.textContent=`월세 ${shortWon(r.monthlyRentWon)}`;
+      const exclusive=Number(r.exclusiveAreaM2)>0?Number(r.exclusiveAreaM2):null;
+      const floorArea=Number(r.floorAreaM2)>0?Number(r.floorAreaM2):null;
+      const landArea=Number(r.landAreaM2)>0?Number(r.landAreaM2):null;
+      const areaText=exclusive!=null?`전용 ${formatArea(exclusive,this.areaUnit)}`:floorArea!=null?`연면적 ${formatArea(floorArea,this.areaUnit)}`:landArea!=null?`대지 ${formatArea(landArea,this.areaUnit)}`:'전용 미기재';
+      area.textContent=areaText;
+      element.append(price);
+      if(r.dealType==='월세'&&r.monthlyRentWon>0)element.append(monthly);
+      element.append(area);
+      element.setAttribute('aria-label',`임대 매물 ${item.district} ${item.neighborhood||''} ${price.textContent}${r.dealType==='월세'&&r.monthlyRentWon>0?` ${monthly.textContent}`:''}, ${areaText}, 상세 보기`);
+      return {content:element,anchor:new this.n.Point(0,5)};
+    }
     const dday=ddayText(saleDateOf(item));
     // 일괄매각(경매)은 카드와 같이 사건 전체 최저가·토지 면적 합계로 표시한다. (공매 회차는 합산하지 않음)
     const lots=group?.listings||[];
