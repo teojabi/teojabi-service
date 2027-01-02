@@ -25,3 +25,9 @@
   .policy-document .header nav::-webkit-scrollbar{display:none}
   .policy-document .header nav a{flex:0 0 auto;font-size:13px;white-space:nowrap;min-height:36px}
 }
+
+/* 모바일 정책 페이지: 메뉴를 두 번째 줄로 내려 전체 노출 */
+@media(max-width:700px){
+  .policy-document .header{flex-wrap:wrap;row-gap:6px;gap:6px 8px;padding:12px}
+  .policy-document .header nav{order:3;flex:1 0 100%;width:100%;overflow:visible;flex-wrap:wrap;justify-content:flex-start;gap:6px 14px;padding:0}
+}
