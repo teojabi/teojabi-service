@@ -225,7 +225,7 @@ function syncAssistant(){
   else assistantControls?.close?.();
 }
 function home() {
-  return `<section class="home"><div class="intro"><div><span class="eyebrow">YOUR NEXT PLACE, TEOJABI · FOR HUMANS &amp; AI AGENTS</span><h1>서울 부동산 데이터,<br>사람은 웹에서,<br>AI 에이전트는 API·MCP로</h1></div><div class="intro-brand"><span class="home-symbol" role="img" aria-label="터잡이 로고마크"></span><p class="lead">원하는 공간을 찾는 일도,<br> 에이전트가 데이터를 검토하는 일도.<br> 터잡이에서 시작하세요.</p></div></div>
+  return `<section class="home"><div class="intro"><div><span class="eyebrow">YOUR NEXT PLACE, TEOJABI · FOR HUMANS &amp; AI AGENTS</span><h1>사람과 AI가 같이 쓰는<br>서울 부동산 데이터</h1></div><div class="intro-brand"><span class="home-symbol" role="img" aria-label="터잡이 로고마크"></span><p class="lead">매물 검색부터 신축 검토, 경매 분석까지.<br>API 키 하나면 뮤즈·피클에 바로 붙습니다.</p></div></div>
     <button type="button" class="assistant-banner" data-action="assistant" aria-label="AI 터잡이 비서 열기"><span class="assistant-banner-icon" aria-hidden="true">${ASSISTANT_ROBOT}</span><span class="assistant-banner-main"><span class="assistant-banner-text"><b>AI와 함께 맞춤 설정하고<br>매물을 찾아보세요.</b></span><span class="assistant-banner-cta">시작하기 <span class="circle">${arrow}</span></span></span><small class="assistant-banner-desc">"종로구 상업지역 100억 이하 도로 6m" 처럼 편하게 물어보세요.</small></button>
     <section class="activity-section" id="market-activity" aria-label="보유 자료 현황" aria-live="polite">${activity()}</section>
     <div class="entry-grid"><button class="entry entry-primary" data-action="find"><span class="entry-tag">FIND YOUR PROPERTY</span><h2>마음에 드는<br>매물을 찾고 싶어요.</h2><p>매매·임대 중 원하는 거래 유형과 조건을 알려주세요.<br>경매·공매 물건을 함께 찾아드립니다.</p><span class="entry-cta">매물 찾기 시작 <span class="circle">${arrow}</span></span>${buildingArt}</button>
