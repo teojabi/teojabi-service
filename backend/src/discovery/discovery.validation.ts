@@ -24,7 +24,7 @@ const conditionAuction=(input:any)=>{
   const fail=positive(input.failMax,100);if(fail)auction.failMax=Math.round(fail);
   return auction;
 };
-const listingKey=/^(?:naver:\d{1,30}|naver-land:\d{1,30}|premium:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|auction:[A-Za-z0-9]{4,40}|onbid:[A-Za-z0-9-]{4,30}(?:::[A-Za-z0-9-]{1,30})?)$/;
+const listingKey=/^(?:naver:\d{1,30}|naver-land:\d{1,30}|auction:[A-Za-z0-9]{4,40}|onbid:[A-Za-z0-9-]{4,30}(?:::[A-Za-z0-9-]{1,30})?)$/;
 export function validateItem(kind:string,key:string,input:any) {
   if(!KINDS.includes(kind)||!input||typeof input!=='object'||Array.isArray(input)||JSON.stringify(input).length>32768)throw new BadRequestException('Invalid saved item');
   if(['favorite','feedback'].includes(kind)&&!listingKey.test(key))throw new BadRequestException('Invalid listing');

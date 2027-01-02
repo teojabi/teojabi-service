@@ -172,7 +172,7 @@ function updateMemberButton(){
   button.setAttribute('aria-label','로그인 및 회원가입');
   let adminLink=document.querySelector('#member-admin-link');
   if(ready&&member.user?.role==='ADMIN') {
-    if(!adminLink){adminLink=document.createElement('a');adminLink.id='member-admin-link';adminLink.href='./curation.html';adminLink.className='outline';adminLink.textContent='관리자';button.after(adminLink);}
+    if(!adminLink){/* admin page removed */}
   }else adminLink?.remove();
 }
 member.addEventListener('change',()=>{
@@ -223,7 +223,7 @@ function home() {
     <section class="activity-section" id="market-activity" aria-label="보유 자료 현황" aria-live="polite">${activity()}</section>
     <div class="entry-grid"><button class="entry entry-primary" data-action="find"><span class="entry-tag">FIND YOUR BUILDING</span><h2>마음에 드는<br>건물을 찾고 싶어요.</h2><p>목적과 예산, 원하는 지역부터 알려주세요.<br>경매·공매 물건을 함께 찾아드립니다.</p><span class="entry-cta">건물 찾기 시작 <span class="circle">${arrow}</span></span>${buildingArt}</button>
     <button class="entry entry-secondary" data-action="analyze"><span class="entry-tag">UNDERSTAND YOUR PLACE</span><h2>건물과 토지를<br>살펴보고 싶어요.</h2><p>신축할 필지의 현황과 확인할 자료를 함께 봐요.<br>지구단위계획구역이면 기준 용적률·건폐율·높이 제한까지 함께 확인해요.</p><span class="entry-cta">신축 검토 시작 <span class="circle">${arrow}</span></span>${parcelArt}</button></div>
-    <div class="home-browse"><p class="home-note"><span>i</span>확인된 정보로 살펴보고, 확인이 필요한 부분은 구분해 알려드려요.</p><button class="outline" data-action="browse">터잡이 선별 매물 둘러보기 ↗</button><button class="outline" data-action="preview-member">내 보관함 미리보기</button></div>
+    <div class="home-browse"><p class="home-note"><span>i</span>확인된 정보로 살펴보고, 확인이 필요한 부분은 구분해 알려드려요.</p><button class="outline" data-action="preview-member">내 보관함 미리보기</button></div>
     <section class="home-agent" aria-labelledby="home-agent-title">
       <span class="eyebrow">FOR AI AGENTS</span>
       <h2 id="home-agent-title">AI 에이전트가 직접 호출하는<br>서울 부동산 데이터</h2>
@@ -334,7 +334,7 @@ document.addEventListener('click', event => {
   if (action === 'saved') {openMember();return;}
   if (action === 'notifications') {openNotifications();return;}
   if (action === 'home') { state.screen = 'home'; state.editing = false; }
-  if (action === 'browse') { state.screen='results';state.applied=null;state.editing=false;state.picksOnly=true;history.replaceState(null,'',location.pathname); }
+  if (action === 'browse') { state.screen='results';state.applied=null;state.editing=false;state.picksOnly=false;history.replaceState(null,'',location.pathname); }
   if (action === 'find') {
     state.draft=appliedDraft();state.editing=false;state.conditionKey='primary';
     if(state.applied){state.screen='results';history.replaceState(null,'',location.pathname+'#search');}
@@ -436,7 +436,7 @@ ensureNeighborhoods();
 function routeFromPath(){
   const key=pathKey();
   if(key==='search'){state.screen='results';return true;}
-  if(key==='gallery'){state.screen='results';state.picksOnly=true;return true;}
+  if(key==='gallery'){state.screen='results';state.picksOnly=false;return true;}
   if(key==='auction'){state.screen='results';pendingInitialSource='auction';return true;}
   if(key==='onbid'){state.screen='results';pendingInitialSource='onbid';return true;}
   if(key==='new-build'||key==='analyze'){state.siteDraft??=createSiteDraft();state.screen='analyze';return true;}

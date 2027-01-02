@@ -3,7 +3,7 @@ import { DISTRICTS } from './policy.mjs';
 import { buildZoningIndex } from './zoning.mjs';
 import { buildDevelopmentIndex } from './development-policy.mjs';
 
-export const validListingId=id=>typeof id==='string'&&/^(?:(?:naver|naver-land):\d{1,30}|premium:[a-f0-9-]{36})$/.test(id);
+export const validListingId=id=>typeof id==='string'&&/^(?:(?:naver|naver-land):\d{1,30})$/.test(id);
 const positive=value=>value!==null&&value!==''&&Number.isFinite(Number(value))&&Number(value)>0?Number(value):null;
 const addressKey=value=>String(value||'').replace(/^서울(?:특별)?시?\s*/,'').replace(/번지$/,'').replace(/\s+/g,'');
 const optionalText=value=>String(value||'').trim().slice(0,100);
@@ -65,7 +65,7 @@ export function selectedCatalog(snapshot,zoningSnapshot,developmentSnapshot) {
       pickAnalysis:pickAnalysis(item.pickAnalysis),
       groupKey:addressKey(item.address)||item.id});
   }
-  // Existing manually registered inventory takes precedence over a candidate at the same address.
+  // External listings are deduplicated by address.
   const existingAddresses=new Set(rows.filter(r=>r.cohort==='existing').map(r=>r.groupKey));
   const visible=rows.filter(r=>r.cohort==='existing'||!existingAddresses.has(r.groupKey));
   return {rows:visible,rawCount:visible.length,observedAt:snapshot.observedAt,mode:'selected-preview',

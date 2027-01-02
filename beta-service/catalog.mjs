@@ -87,13 +87,13 @@ export function parseBounds(value) {
   return {west,south,east,north};
 }
 export function browseCatalog(catalog, query) {
-  const excludedIds=new Set(query.getAll('exclude').filter(id=>/^(?:(?:naver|naver-land):\d{1,30}|premium:[a-f0-9-]{36})$/.test(id)).slice(0,500));
+  const excludedIds=new Set(query.getAll('exclude').filter(id=>/^(?:(?:naver|naver-land):\d{1,30})$/.test(id)).slice(0,500));
   // A favorites request asks for exact saved listing ids; other filters are ignored for it.
   const idsParam=query.get('ids');
   let requestedIds=null;
   if(idsParam!==null){
     requestedIds=idsParam.split(',').filter(Boolean);
-    if(!requestedIds.length||requestedIds.length>100||requestedIds.some(id=>!/^(?:(?:naver|naver-land):\d{1,30}|premium:[a-f0-9-]{36})$/.test(id)))return {status:'invalid'};
+    if(!requestedIds.length||requestedIds.length>100||requestedIds.some(id=>!/^(?:(?:naver|naver-land):\d{1,30})$/.test(id)))return {status:'invalid'};
   }
   const districts=query.getAll('district').filter(d=>DISTRICTS.includes(d));
   const neighborhoods=query.getAll('neighborhood').filter(n=>n.trim()&&n.length<=20);

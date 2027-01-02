@@ -9,7 +9,7 @@ const AUCTION_DEAL_TYPES = ['whole', 'floor', 'unit', 'land'];
 const AUCTION_SALE_KINDS = ['whole', 'share', 'bundle'];
 const AUCTION_SALE_LABEL = { whole: '전체', share: '지분', bundle: '일괄' };
 const AUCTION_DEAL_LABEL = { whole: '건물', floor: '층', unit: '호실', land: '토지' };
-const ORIGIN_LABEL = { premium: '터잡이 추천 매물', registered: '터잡이 등록 매물', naver: '네이버 매물' };
+const ORIGIN_LABEL = { naver: '네이버 매물' };
 const won = value => Math.round(Number(value) * 100000000);
 const m2 = (value, unit) => Math.round((unit === '평' ? Number(value) * 3.305785 : Number(value)) * 100) / 100;
 
@@ -135,7 +135,7 @@ export function conflicts(spoken, saved) {
 
 const FAQ_CONTEXT = [
   'Q. 터잡이는 어떤 서비스인가요? → 지도 기반으로 매물을 찾고, 용도지역·도로·구역 같은 공공자료와 주변 실거래를 결합해 공간을 고를 때 필요한 정보를 한곳에 모아 보여주는 부동산 서비스예요.',
-  'Q. 어떤 매물을 찾을 수 있나요? → 터잡이가 선별한 매물과 기존 등록 매물을 함께 볼 수 있어요. 목적·예산·지역·대지면적·용도지역으로 찾고, 가격과 판매 여부는 상담 때 확인해요.',
+  'Q. 어떤 매물을 찾을 수 있나요? → 외부 수집 네이버 매물을 목적·예산·지역·대지면적·용도지역 조건으로 찾을 수 있어요. 가격과 판매 여부는 원문에서 확인해 주세요.',
   'Q. 검색 조건을 바꾸려면? → 목록 위 예산·지역·목적 조건을 누르면 바로 바뀌고, 가격순 정렬·목록 접기로 지도를 넓게 볼 수 있어요. 같은 브라우저는 마지막 조건을 기억해요.',
   'Q. 가격 비교는? → 매물 상세에서 가까운 필지 실거래를 최대 5곳 확인해요. 최근 36개월, 반경 500m에서 부족하면 1km까지. 거리순 참고자료이며 시세를 보증하지 않아요.',
   'Q. 방문 전 확인? → 지도·네이버 거리뷰로 주변을 보고, 보유 토지대장·건축물대장을 펼쳐볼 수 있어요. 원본 발급 서류는 아니에요.',
@@ -146,7 +146,7 @@ const FAQ_CONTEXT = [
   'Q. 저장·찜 기능? → 비회원의 검색 조건과 찜은 현재 브라우저에 임시 저장돼요. 로그인하면 관심 조건·찜한 매물·매물 의견·신축 검토 기록을 계정에서 관리할 수 있어요.',
   'Q. 회원가입·로그인? → 로그인하거나 3초 간편가입으로 시작할 수 있어요. 로그인하면 찜한 매물과 저장 조건, 신축 검토 기록을 계정에서 이어서 볼 수 있어요.',
   'Q. 요금·구독·결제·환불? → 지금은 베타 서비스로 신규 유료 구독 신청과 결제를 받지 않아요. 기존 결제·환불 문의는 teojabi@gmail.com 또는 카카오톡 상담으로 연락해 주세요.',
-  'Q. 상담·문의? → 터잡이 고객센터는 teojabi@gmail.com, 070-8919-4609, 카카오톡 상담 채널이에요. 매물 상세에서 상담 정보를 복사해 문의할 수도 있어요.',
+  'Q. 상담·문의? → 터잡이 고객센터는 teojabi@gmail.com, 070-8919-4609, 카카오톡 상담 채널이에요.',
   'Q. 개인정보·약관? → 이용약관·개인정보처리방침·환불정책은 페이지 하단 "이용 정책"에서 확인할 수 있어요.',
 ].join('\n');
 
@@ -157,16 +157,15 @@ const SITE_FAQ = [
   { re: /대장|건축물대장|토지대장|등기/, reply: '건축물대장·토지대장은 매물 상세에서 펼쳐볼 수 있어요. 등기사항증명서는 주소를 복사해 인터넷등기소에서 직접 열람·발급해요. 보유 자료라 원본 발급 서류는 아니에요.' },
   { re: /신축|공사비|건폐율|용적률|설계비|건축\s*가능/, reply: '신축 검토는 대지면적·용적률·건폐율·높이로 규모와 공사비를 개략 계산한 참고 자료예요. 평당 공사비 기본 1,000만원, 설계비는 공사비의 5%로 표시해요. 지구단위계획구역이면 매물별 "이 매물 물어보기 > 📐 용적률·높이 기준"이나 상세페이지에서 구역의 기준 용적률·건폐율·높이제한도 확인할 수 있어요. 실제 건축 가능 여부는 별도 검토가 필요해요.' },
   { re: /실거래|거래가|시세\s*비교/, reply: '매물 상세에서 가까운 실거래를 최대 5건까지 볼 수 있어요. 거래일·대지면적·거래가격을 함께 비교할 수 있고, 거리순 참고자료라 시세를 보증하지는 않아요.' },
-  { re: /가격|호가|시세|판매\s*여부/, reply: '표시 가격은 수집·등록 당시의 매매 호가예요. 가격 변경이나 거래 완료 여부는 상담 과정에서 다시 확인해요. 실제 거래 조건은 담당자에게 확인해 주세요.' },
+  { re: /가격|호가|시세|판매\s*여부/, reply: '표시 가격은 수집 당시의 매매 호가예요. 가격 변경이나 거래 완료 여부는 원문에서 확인해 주세요.' },
   { re: /보호구역|규제|용도지역|지구단위|문화재|도로폭/, reply: '보유한 공공데이터로 용도지역·도로폭·교육환경보호구역·문화재 관련 구역·관광숙박특화구역·지구단위계획 정보를 보여드려요. 지구단위계획구역은 기준 용적률·건폐율·높이제한도 함께 표시해요. 교육보호구역·문화재보존구역 제외나 관광숙박특화구역 우선 조건은 메인 화면의 "건물 찾기 > 신축 검토"에서 설정해요.' },
   { re: /저장|찜|보관|북마크/, reply: '비회원의 검색 조건과 찜은 현재 브라우저에 임시 저장돼요. 로그인하면 관심 조건·찜한 매물·매물 의견·신축 검토 기록을 계정에서 관리할 수 있어요.' },
   { re: /회원|로그인|가입|계정/, reply: '로그인하거나 3초 간편가입으로 시작할 수 있어요. 로그인하면 찜한 매물과 저장 조건, 신축 검토 기록을 계정에서 이어서 볼 수 있어요.' },
   { re: /요금|가격표|구독|결제|유료|환불|무료/, reply: '지금은 베타 서비스로 신규 유료 구독 신청과 결제를 받지 않아요. 기존 결제·환불 문의는 teojabi@gmail.com 또는 카카오톡 상담으로 연락해 주세요.' },
-  { re: /상담|문의|연락|전화|카카오|이메일|고객센터/, reply: '터잡이 고객센터는 teojabi@gmail.com, 070-8919-4609, 카카오톡 상담 채널이에요. 매물 상세에서 상담 정보를 복사해 문의할 수도 있어요.' },
+  { re: /상담|문의|연락|전화|카카오|이메일|고객센터/, reply: '터잡이 고객센터는 teojabi@gmail.com, 070-8919-4609, 카카오톡 상담 채널이에요.' },
   { re: /개인정보|약관|정책/, reply: '이용약관·개인정보처리방침·구독서비스·환불정책은 페이지 하단 "이용 정책"에서 확인할 수 있어요.' },
-  { re: /추천|선별|별표/, reply: '터잡이 추천은 터잡이가 직접 검토해 별표로 구분한 매물이에요. 지도 상단의 "터잡이 추천 전체" 버튼으로 위치를 한 번에 볼 수 있어요.' },
   { re: /(검색|조건|필터).*(방법|어떻게|바꾸|설정|변경|추가|삭제)|어떻게\s*(찾|검색|이용|사용)/, reply: '목록 위 예산·지역·목적 조건을 누르면 바로 바뀌고, 가격순 정렬과 목록 접기로 지도를 넓게 볼 수 있어요. 로그인하면 마지막 조건을 계정에 저장해 이어서 볼 수 있어요.' },
-  { re: /(매물|물건).*(종류|뭐가|무엇|어떤|얼마나)/, reply: '터잡이가 검토해 등록한 선별 매물과 터잡이 추천 매물을 볼 수 있어요. 목적·예산·지역·대지면적·용도지역 조건으로 결과를 좁힐 수 있어요.' },
+  { re: /(매물|물건).*(종류|뭐가|무엇|어떤|얼마나)/, reply: '외부 수집 네이버 매물을 목적·예산·지역·대지면적·용도지역 조건으로 찾을 수 있어요.' },
   { re: /터잡이|이\s*사이트|서비스|(무엇|뭐|어떤).*(할\s*수|가능|있어요)/, reply: '터잡이는 지도 기반으로 매물을 찾고, 용도지역·도로·구역 같은 공공자료와 주변 실거래를 결합해 공간을 고를 때 필요한 정보를 한곳에 모아 보여주는 부동산 서비스예요. 원하는 지역·예산·면적 조건을 말씀해 주시면 매물도 찾아드릴게요.' },
 ];
 
@@ -292,8 +291,8 @@ export function sanitize(raw) {
   return out;
 }
 
-const originOf = row => ['premium', 'registered', 'naver'].includes(row.origin) ? row.origin : 'naver';
-const SOURCE_BLOCK_ORDER = ['premium', 'registered', 'auction', 'onbid', 'naver'];
+const originOf = row => 'naver';
+const SOURCE_BLOCK_ORDER = ['auction', 'onbid', 'naver'];
 // 매물·경매·공매·네이버·디스코를 3개씩 번갈아 섞어, 한 소스만 먼저 쏟아지지 않게 한다.
 const mixBySource = rows => {
   const buckets = new Map(SOURCE_BLOCK_ORDER.map(origin => [origin, []]));
@@ -403,7 +402,7 @@ export function buildAuctionResult(filters, data) {
     : `조건에 맞는 경매 물건 ${total.toLocaleString('ko-KR')}건 중 ${Math.min(5, groups.length)}건을 보여드릴게요. 대법원 법원경매정보 공시 기준이며, 권리분석·적정 입찰가는 제공하지 않아요.`;
   return {
     status: 'ready', reply, filters, chips: chipList(filters), total, groups,
-    originTotals: { premium: 0, registered: 0, naver: 0, auction: total },
+    originTotals: { naver: 0, auction: total },
     station: null, districts: [], commercial: null, suggestions: [], relaxations: [], unsupported: null, searchedAt: new Date().toISOString(),
   };
 }
@@ -416,7 +415,7 @@ export function buildCombinedResult(filters, listingSearch, auctionData, onbidDa
   const onbidTotal = onbidData == null ? 0 : Number(onbidData.total || onbidRows.length);
   const base = listingSearch
     ? buildResult(filters, listingSearch, null)
-    : { status: 'ready', reply: '', filters, chips: chipList(filters), total: 0, groups: [], originTotals: { premium: 0, registered: 0, naver: 0 }, station: null, districts: [], commercial: null, suggestions: [], relaxations: [], unsupported: null, searchedAt: null };
+    : { status: 'ready', reply: '', filters, chips: chipList(filters), total: 0, groups: [], originTotals: { naver: 0 }, station: null, districts: [], commercial: null, suggestions: [], relaxations: [], unsupported: null, searchedAt: null };
   const groups = mixBySource([...base.groups.map(group => group.representative), ...auctionRows, ...onbidRows])
     .map(listing => ({ key: listing.id, pnu: listing.pnu, representative: listing, listings: [listing] }));
   const total = Number(base.total || 0) + auctionTotal + onbidTotal;
@@ -515,7 +514,7 @@ export function suggestions(filters, search) {
 }
 
 function groupByOrigin(rows) {
-  const buckets = { premium: [], registered: [], naver: [] };
+  const buckets = { naver: [] };
   for (const row of rows) buckets[originOf(row)].push(row);
   return buckets;
 }
@@ -528,14 +527,13 @@ export function buildResult(filters, search, unsupported) {
     : (search.groups || []).map(group => group.representative).filter(Boolean);
   const rows = sourceRows.map(viewRow);
   const buckets = groupByOrigin(rows);
-  // 터잡이 추천·등록은 먼저 보여주고, 네이버 매물은 섞어서 보여준다.
   const mixed = [...buckets.naver];
   for (let i = mixed.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const tmp = mixed[i]; mixed[i] = mixed[j]; mixed[j] = tmp; }
-  const ordered = [...buckets.premium, ...buckets.registered, ...mixed];
+  const ordered = mixed;
   const groups = ordered.map(listing => ({ key: listing.id, pnu: listing.pnu, representative: listing, listings: [listing] }));
   const described = describe(filters);
   const totals = search.originTotals || {};
-  const premium = Number(totals.premium || 0), registered = Number(totals.registered || 0), naver = Number(totals.naver || total - premium - registered);
+  const naver = Number(totals.naver || total);
   const shownCount = Math.min(5, groups.length);
   let reply;
   if (total === 0) {
@@ -549,14 +547,8 @@ export function buildResult(filters, search, unsupported) {
   } else {
     reply = `조건에 맞는 매물 ${total}건 중 ${shownCount}건을 보여드릴게요. 10건 이하로 조건 설정을 맞추는 것을 추천드려요.`;
   }
-  if (total > 0 && (premium || registered)) {
-    const lines = [];
-    if (premium) lines.push(`터잡이 추천 매물 ${premium}건`);
-    if (registered) lines.push(`터잡이 등록 매물 ${registered}건`);
-    lines.push(`네이버 매물 ${naver.toLocaleString('ko-KR')}건`);
-    reply += `\n터잡이 추천·등록 매물을 먼저 확인해 보세요. ${lines.join(' · ')}이에요.`;
-  } else if (total > 0 && naver > 0) {
-    reply += `\n조건에 맞는 터잡이 추천·등록 매물은 아직 없어서, 네이버 매물 ${naver.toLocaleString('ko-KR')}건을 추천드려요.`;
+  if (total > 0 && naver > 0) {
+    reply += `\n네이버 매물 ${naver.toLocaleString('ko-KR')}건이에요.`;
   }
   const commercial = search.commercial || null;
   if (total > 0 && commercial) {
@@ -571,7 +563,7 @@ export function buildResult(filters, search, unsupported) {
   if (total > 0 && sortLabel) reply = `${sortLabel}으로 정렬했어요. ` + reply;
   return {
     status: 'ready', reply, filters, chips: chipList(filters), total, groups,
-    originTotals: { premium, registered, naver },
+    originTotals: { naver },
     station: search.station || null, districts: search.districts || [],
     commercial,
     suggestions: total > 30 ? suggestions(filters, search) : total > 5 ? suggestions(filters, search).slice(0, 3) : [],

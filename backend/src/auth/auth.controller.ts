@@ -76,10 +76,10 @@ export class AuthController {
 
   private buildRedirectUrl(user: any, frontendUrl: string) {
     if (process.env.TEOJABI_FRONTEND_MODE === 'beta') {
-      return `${frontendUrl}/${user.role === 'ADMIN' ? 'curation.html' : 'index.html'}`;
+      return `${frontendUrl}/index.html`;
     }
     if (user.role === 'ADMIN') {
-      return `${frontendUrl}/admin.html`;
+      return `${frontendUrl}/index.html`;
     }
 
     if (user.isNewUser) {
@@ -125,7 +125,7 @@ export class AuthController {
     const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
     const redirectUrl =
       testUser.role === 'ADMIN'
-        ? `${frontendUrl}/admin.html`
+        ? `${frontendUrl}/index.html`
         : `${frontendUrl}/mypage.html`;
     return res.redirect(redirectUrl);
   }

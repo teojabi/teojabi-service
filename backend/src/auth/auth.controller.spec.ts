@@ -78,10 +78,10 @@ describe('AuthController', () => {
     const previous=process.env.TEOJABI_FRONTEND_MODE;
     try {
       process.env.TEOJABI_FRONTEND_MODE='beta';
-      expect((controller as any).buildRedirectUrl({role:'ADMIN'},'https://teojabi.com')).toBe('https://teojabi.com/curation.html');
+      expect((controller as any).buildRedirectUrl({role:'ADMIN'},'https://teojabi.com')).toBe('https://teojabi.com/index.html');
       expect((controller as any).buildRedirectUrl({role:'USER'},'https://teojabi.com')).toBe('https://teojabi.com/index.html');
       delete process.env.TEOJABI_FRONTEND_MODE;
-      expect((controller as any).buildRedirectUrl({role:'ADMIN'},'https://teojabi.com')).toBe('https://teojabi.com/admin.html');
+      expect((controller as any).buildRedirectUrl({role:'ADMIN'},'https://teojabi.com')).toBe('https://teojabi.com/index.html');
     }finally{if(previous===undefined)delete process.env.TEOJABI_FRONTEND_MODE;else process.env.TEOJABI_FRONTEND_MODE=previous;}
   });
 

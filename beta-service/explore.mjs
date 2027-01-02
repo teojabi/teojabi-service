@@ -51,7 +51,7 @@ const detailFactItems=row=>{
 // 경매 물건(auction_item)을 건물찾기 카드·지도·상세가 쓰는 매물 모양으로 맞춘다.
 const AUCTION_LAND_RE=/토지|대지|임야|전답|잡종지|과수원|답|전/;
 const AUCTION_DEAL_LABEL={whole:'건물 통',floor:'층',unit:'호실',land:'토지',vehicle:'차량'};
-const SOURCE_ORDER=['premium','registered','auction','onbid','naver','disco'];
+const SOURCE_ORDER=['auction','onbid','naver'];
 // AI 결과를 출처별로 3개씩 섞어, 경매·공매가 목록 뒤로 밀리지 않게 한다.
 const mixAssistantGroups=groups=>{const buckets=new Map(SOURCE_ORDER.map(o=>[o,[]]));for(const g of groups){const o=g?.representative?.origin;buckets.get(buckets.has(o)?o:'naver').push(g);}const out=[];let moved=true;while(moved){moved=false;for(const o of SOURCE_ORDER){const b=buckets.get(o);if(b.length){out.push(...b.splice(0,3));moved=true;}}}return out;};
 // 법원 소재지를 대지위치(지번)와 상세주소(건물·호)로 나눈다.
@@ -115,7 +115,7 @@ export function mountExplorer(root,{conditions,onEdit,onConditionsChange,onAnaly
   let auctionFilters={listingSource:'court',gu:[...(conditions?.districts||[])],usage:(conditionAuction?.usages||[])[0]||'',dealType:'',saleKind:conditionAuction?.saleKind||'',kind:'',sort:'sale',maxPrice:conditionAuction?.maxPriceWon?String(conditionAuction.maxPriceWon/1e8):'',maxBidRate:conditionAuction?.maxBidRate!=null?String(conditionAuction.maxBidRate):'',failMax:''};
   if(source==='auction')limit=100;
   let criteria={purpose:conditions?.purpose||null,minArea:conditions?.minArea||'',maxArea:conditions?.maxArea||'',areaUnit:conditions?.areaUnit||'pyeong',zones:conditions?.zones||[],minAreaM2:conditions?.minAreaM2??null,maxAreaM2:conditions?.maxAreaM2??null,auction:conditions?.auction||null,...BUILD_DEFAULTS,...(validateBuildCriteria(conditions||{}).value||{})};
-  const defaultTitle=()=>source==='assistant'?'AI 비서 결과':source==='favorites'?'찜한 매물':source==='auction'?'경매 물건':picksOnlyMode?'터잡이 선별 매물':conditions?'내 조건으로 살펴보기':'지도에서 매물 살펴보기';
+  const defaultTitle=()=>source==='assistant'?'AI 비서 결과':source==='favorites'?'찜한 매물':source==='auction'?'경매 물건':conditions?'내 조건으로 살펴보기':'지도에서 매물 살펴보기';
   const title=defaultTitle();
   root.innerHTML=`<section class="explore-page"><div class="result-head"><div><span class="eyebrow">EXPLORE TEOJABI</span><h1>${title}</h1></div><button class="outline" data-explore="back-conditions" hidden>내 조건으로 보기</button><button class="outline" data-explore="edit">검색 조건 바꾸기</button></div>
     <form class="explore-search" id="explore-filters"><div class="explore-filters"><label><span>정렬</span><select name="sort"><option value="price" ${sort==='price'?'selected':''}>가격 낮은 순</option><option value="price-desc" ${sort==='price-desc'?'selected':''}>가격 높은 순</option></select></label><button class="primary" type="submit">이 조건 검색</button></div></form>
@@ -123,7 +123,7 @@ export function mountExplorer(root,{conditions,onEdit,onConditionsChange,onAnaly
     <div class="auction-filters" id="auction-filters" hidden></div>
     <div class="explore-toolbar"><div class="quick-filters"></div><span id="bounds-chip"></span><div class="explore-toggle" role="group" aria-label="결과 보기 방식"><button data-explore="pane" data-value="list" aria-pressed="true">리스트</button><button data-explore="pane" data-value="map" aria-pressed="false">지도</button></div></div>
     <div class="explore-board" data-pane="list"><div class="explore-list"><p id="result-count" aria-live="polite">저장된 매물을 불러오고 있어요.</p><div id="listing-list"></div><button class="outline more-listings" data-explore="more" hidden>매물 더 보기</button></div>
-      <div class="map-frame"><div id="map-host" role="region" aria-label="매물 위치 지도"></div><div class="map-controls"><button class="outline" data-explore="redevelop" aria-pressed="false">도시계획사업</button><button class="outline" data-explore="favorites" aria-pressed="false">♥ 찜한 매물</button><button class="outline" data-explore="auction" aria-pressed="false">경매 물건</button><button class="outline" data-explore="all-picks" aria-pressed="false">★ 터잡이 추천</button><button class="outline" data-explore="cadastral" aria-pressed="false">지적도</button><button class="outline" data-explore="reset-map" aria-label="현재 매물 전체 위치 보기">전체 위치</button></div><div id="map-status" class="map-status" role="status">네이버 지도를 불러오고 있어요.</div><div id="commercial-popup" class="commercial-popup" hidden></div><div id="redevelop-popup" class="commercial-popup" hidden></div><div id="redevelop-legend" class="redevelop-legend" hidden><button type="button" class="commercial-popup-close" data-redevelop-legend-close aria-label="닫기">×</button><b>도시계획사업 표시</b><label><input type="checkbox" data-redevelop-group="정비사업" checked> 정비사업</label><label><input type="checkbox" data-redevelop-group="소규모정비사업" checked> 소규모정비사업</label><label><input type="checkbox" data-redevelop-group="재정비촉진사업" checked> 재정비촉진사업</label><label><input type="checkbox" data-redevelop-group="역세권사업" checked> 역세권사업</label><label><input type="checkbox" data-redevelop-group="국토부사업" checked> 국토부사업</label><label><input type="checkbox" data-redevelop-group="기타사업" checked> 기타사업</label></div><p class="map-disclaimer">*지도서비스에 정보는 법적 효력이 없으며 참고 자료로만 활용이 가능합니다.</p></div>
+      <div class="map-frame"><div id="map-host" role="region" aria-label="매물 위치 지도"></div><div class="map-controls"><button class="outline" data-explore="redevelop" aria-pressed="false">도시계획사업</button><button class="outline" data-explore="favorites" aria-pressed="false">♥ 찜한 매물</button><button class="outline" data-explore="auction" aria-pressed="false">경매 물건</button><button class="outline" data-explore="cadastral" aria-pressed="false">지적도</button><button class="outline" data-explore="reset-map" aria-label="현재 매물 전체 위치 보기">전체 위치</button></div><div id="map-status" class="map-status" role="status">네이버 지도를 불러오고 있어요.</div><div id="commercial-popup" class="commercial-popup" hidden></div><div id="redevelop-popup" class="commercial-popup" hidden></div><div id="redevelop-legend" class="redevelop-legend" hidden><button type="button" class="commercial-popup-close" data-redevelop-legend-close aria-label="닫기">×</button><b>도시계획사업 표시</b><label><input type="checkbox" data-redevelop-group="정비사업" checked> 정비사업</label><label><input type="checkbox" data-redevelop-group="소규모정비사업" checked> 소규모정비사업</label><label><input type="checkbox" data-redevelop-group="재정비촉진사업" checked> 재정비촉진사업</label><label><input type="checkbox" data-redevelop-group="역세권사업" checked> 역세권사업</label><label><input type="checkbox" data-redevelop-group="국토부사업" checked> 국토부사업</label><label><input type="checkbox" data-redevelop-group="기타사업" checked> 기타사업</label></div><p class="map-disclaimer">*지도서비스에 정보는 법적 효력이 없으며 참고 자료로만 활용이 가능합니다.</p></div>
       <aside id="listing-detail" class="detail-panel" aria-label="매물 상세" hidden></aside></div><p class="explore-foot" id="explore-foot"></p></section>`;
   const $=selector=>root.querySelector(selector);
   const favoriteItems=()=>member.items.filter(item=>item.kind==='favorite');
@@ -132,7 +132,6 @@ export function mountExplorer(root,{conditions,onEdit,onConditionsChange,onAnaly
   const compared=new Map();let closeComparison,showPins=true,showTransactions=true,showAllPicks=false,pickGroups=null,nearby=null,loadTimer=null,quickFilters,assistantShown=5,commercialPopupVersion=0;
   $('.map-controls').insertAdjacentHTML('beforeend','<button class="outline" data-explore="transactions" aria-pressed="true" hidden>실거래</button><button class="outline" data-explore="commercial" aria-pressed="false">상권</button><button class="outline return-detail" data-explore="return-detail">매물 상세로 돌아가기</button>');
   $('.explore-toolbar').insertAdjacentHTML('afterend','<div class="discovery-actions"><button class="outline" data-explore="compare-open" disabled>비교할 매물을 골라주세요 (최대 3개)</button><button class="outline" data-explore="compare-clear" hidden>비교 선택 지우기</button><button class="outline" data-explore="pins" aria-pressed="true">지도 매물 표시</button><span class="discovery-notice" role="status"></span></div><div class="search-suggestions" aria-live="polite"></div>');
-  if(picksOnlyMode)$('[data-explore="all-picks"]').setAttribute('aria-pressed','true');
   function drawCompare(){const n=compared.size,b=$('[data-explore=compare-open]');b.disabled=n<2;b.textContent=n?`선택 ${n}개 비교하기`:'비교할 매물을 골라주세요 (최대 3개)';$('[data-explore=compare-clear]').hidden=!n;}
   function applySourceUi(){
     const simpleMode=source==='favorites'||source==='assistant';
@@ -261,7 +260,7 @@ export function mountExplorer(root,{conditions,onEdit,onConditionsChange,onAnaly
   const parcelMessage=()=>map.ready?'연결된 필지 경계를 지도에 표시했습니다.':'필지 경계를 불러왔습니다. 지도 연결 후 표시됩니다.';
   function card(group) {
     const row=group.representative;
-    return `<article class="property-card${group.listings.some(r=>r.id===selected)?' selected':''}" data-card-id="${esc(row.id)}"><button class="property-select" data-explore="detail" data-id="${esc(row.id)}" aria-label="${esc(rowTitle(row))} ${money(row.priceWon)} 상세 보기"><div class="property-location"><span>${esc(rowTitle(row))}</span>${row.cohort==='auction'?'<em class="pick-badge auction-badge">경매</em>':row.cohort==='disco'?'<em class="pick-badge disco-badge">디스코 매물</em>':row.cohort==='existing'?'<em class="pick-badge">★ 터잡이 추천</em>':'<em class="pick-badge origin-naver">네이버 매물</em>'}${member.get('favorite',row.id)?'<em class="pick-badge favorite-badge">♥ 찜한 물건</em>':''}</div><h2>${money(row.priceWon)}</h2><div class="area-pair"><span>대지 <b>${area(row.areaM2)}</b></span><span>연면적 <b>${area(row.floorAreaM2)}</b></span></div><p class="property-zoning">${esc(row.zoning?.groups?.length?row.zoning.groups.join(' · '):'용도지역 미확인')}</p><p class="property-description">${esc(row.description||'매물 설명이 기재되지 않았어요.')}</p><span class="property-link">상세 보기 <span aria-hidden="true">↗</span></span></button></article>`;
+    return `<article class="property-card${group.listings.some(r=>r.id===selected)?' selected':''}" data-card-id="${esc(row.id)}"><button class="property-select" data-explore="detail" data-id="${esc(row.id)}" aria-label="${esc(rowTitle(row))} ${money(row.priceWon)} 상세 보기"><div class="property-location"><span>${esc(rowTitle(row))}</span>${row.cohort==='auction'?'<em class="pick-badge auction-badge">경매</em>':row.cohort==='onbid'?'<em class="pick-badge onbid-badge">공매</em>':'<em class="pick-badge origin-naver">네이버 매물</em>'}${member.get('favorite',row.id)?'<em class="pick-badge favorite-badge">♥ 찜한 물건</em>':''}</div><h2>${money(row.priceWon)}</h2><div class="area-pair"><span>대지 <b>${area(row.areaM2)}</b></span><span>연면적 <b>${area(row.floorAreaM2)}</b></span></div><p class="property-zoning">${esc(row.zoning?.groups?.length?row.zoning.groups.join(' · '):'용도지역 미확인')}</p><p class="property-description">${esc(row.description||'매물 설명이 기재되지 않았어요.')}</p><span class="property-link">상세 보기 <span aria-hidden="true">↗</span></span></button></article>`;
   }
   // 경매 물건 카드: 건물찾기 카드와 같은 골격에 경매 사실정보(감정가·최저가·기일·유찰)를 담는다.
   function auctionCard(group) {
@@ -389,7 +388,7 @@ export function mountExplorer(root,{conditions,onEdit,onConditionsChange,onAnaly
     if(source==='favorites')return loadFavorites({fit});
     if(source==='auction')return loadAuctions({fit});
     quickFilters.setRemembered(onConditionsChange?.(currentConditions())!==false);
-    const current=++version;const params=new URLSearchParams({limit,sort});if(picksOnlyMode||source==='conditions')params.set('cohort','existing');
+    const current=++version;const params=new URLSearchParams({limit,sort});if(source==='conditions')params.set('cohort','curated');
     if(conditions?.budgetWon)params.set('budgetWon',conditions.budgetWon);conditions?.districts?.forEach(d=>params.append('district',d));conditions?.neighborhoods?.forEach(n=>params.append('neighborhood',n));
     if(criteria.purpose)params.set('purpose',criteria.purpose);
     appendBuildQuery(params,criteria);
@@ -530,8 +529,8 @@ export function mountExplorer(root,{conditions,onEdit,onConditionsChange,onAnaly
     if(!detail)return;
     const row=detail.listing;
     // 비서 결과는 origin을 직접 갖고, 선별 카탈로그는 매물번호(teojabiNo)로 터잡이 매물을 구분한다.
-    const origin=row.origin||(row.cohort==='disco'?'disco':row.teojabiNo||row.cohort==='existing'?(row.cohort==='existing'?'premium':'registered'):'naver');
-    const originBadge=origin==='premium'?'<em class="pick-badge detail-pick-badge">★ 터잡이 추천</em>':origin==='registered'?'<em class="pick-badge detail-pick-badge">터잡이 등록</em>':origin==='disco'?'<em class="pick-badge detail-pick-badge disco-badge">디스코 매물</em>':'<em class="pick-badge detail-pick-badge origin-naver">네이버 매물</em>';
+    const origin=row.origin||'naver';
+    const originBadge='<em class="pick-badge detail-pick-badge origin-naver">네이버 매물</em>';
     // 공동중개로 등록·추천된 터잡이 매물은 네이버 원문 링크를 노출하지 않는다.
     const discoUrl=origin==='disco'&&row.sourceUrl?String(row.sourceUrl):'';
     const naverUrl=origin==='naver'&&/^\d+$/.test(String(row.sourceId||''))?`https://fin.land.naver.com/articles/${row.sourceId}`:'';
@@ -549,7 +548,7 @@ export function mountExplorer(root,{conditions,onEdit,onConditionsChange,onAnaly
       <section class="detail-section" id="property-surrounding"><h3>주변 사업</h3><div id="surrounding-facts" aria-live="polite"></div></section>
       <section class="detail-section" id="property-documents"><h3>건축물대장·토지대장 <small>보유 공공자료</small></h3><p class="case-note">보유한 건축물·토지대장을 살펴보고, 등기는 인터넷등기소에서 확인하세요.</p><div class="document-list"><div><span class="document-symbol">01</span><div><b>건축물대장</b><p>표제부·총괄표제부의 건물 현황</p></div><button class="outline" id="building-records-toggle" aria-expanded="false" aria-controls="building-records">건축물대장 보기</button></div><div><span class="document-symbol">02</span><div><b>토지(임야)대장</b><p>필지별 토지 기록</p></div><button class="outline" id="land-records-toggle" aria-expanded="false" aria-controls="land-records">토지대장 보기</button></div><div><span class="document-symbol">03</span><div><b>등기사항증명서</b><p>인터넷등기소에서 직접 열람</p></div><div class="document-actions"><button class="outline" data-explore="copy-address">필지 주소 복사</button><a class="outline" href="https://www.iros.go.kr/" target="_blank" rel="noopener noreferrer">열람·발급 ↗</a></div></div></div><div id="building-records" class="building-records" hidden></div><div id="land-records" class="building-records" hidden></div></section>
       <section class="detail-section inline-context" id="property-context"><h3>이 땅, 이런 점을 살펴보세요.</h3><div id="context-facts" aria-live="polite"></div><div class="context-more"><p>더 구체적으로 개발을 검토하고 싶으세요?</p><button class="primary" data-explore="analyze-site">건물·토지에서 검토하기 <span aria-hidden="true">↗</span></button></div></section><p class="detail-bottom-note">사진과 발급 원본 PDF는 현재 보유 자료에 포함되어 있지 않습니다.</p>
-      ${origin==='premium'||origin==='registered'?`<section class="brokerage-info" aria-label="중개사무소 정보"><h3>터잡이 공인중개사사무소</h3><dl><div><dt>대표</dt><dd>윤진경</dd></div><div><dt>등록번호</dt><dd>제 11650-2026-00102 호</dd></div><div><dt>주소</dt><dd>서울특별시 서초구 언남5길 1, 2층 (양재동)</dd></div><div><dt>연락처</dt><dd>010-8258-4959</dd></div><div><dt>중개보수</dt><dd>상업용 빌딩 기준<br><span>(법정 상한 요율 0.9% 내 협의)</span></dd></div></dl></section>`:''}</div>`;
+      </div>`;
   }
   function renderAuctionDetail() {
     if(!detail)return;
@@ -707,7 +706,7 @@ export function mountExplorer(root,{conditions,onEdit,onConditionsChange,onAnaly
       if(disposed||current!==detailVersion)return;
       detail=data;renderDetail();
       const favoriteActive=Boolean(member.get('favorite',data.listing.id));
-      $('.detail-content').insertAdjacentHTML('afterbegin',`<div class="detail-conversion"><a class="primary" href="https://pf.kakao.com/_qSQxhX/chat" target="_blank" rel="noopener noreferrer">터잡이와 상담하기 ↗</a><button class="outline" data-explore="favorite" data-favorite-detail="true" data-id="${esc(data.listing.id)}" aria-pressed="${favoriteActive}">${favoriteActive?'♥ 찜함':'♡ 찜하기'}</button><button class="outline" data-explore="copy-consult">상담할 매물 정보 복사</button><small>주소와 가격을 복사해서 상담 채널에 보내주세요.</small></div>`);
+      $('.detail-content').insertAdjacentHTML('afterbegin',`<div class="detail-conversion"><button class="outline" data-explore="favorite" data-favorite-detail="true" data-id="${esc(data.listing.id)}" aria-pressed="${favoriteActive}">${favoriteActive?'♥ 찜함':'♡ 찜하기'}</button></div>`);
       closeContext=mountInlineContext($('#context-facts'),data.listing);closeRecords=mountBuildingRecords($('#building-records'),$('#building-records-toggle'),data.listing);closeLand=mountLandRecords($('#land-area-comparison'),$('#land-records'),$('#land-records-toggle'),data.listing);closeCommercial=mountCommercial($('#commercial-facts'),data.listing);closeSurrounding=mountSurrounding($('#surrounding-facts'),data.listing);mountLandUse($('#landuse-facts'),data.listing.pnu);closeStreetPreview=mountStreetPreview($('#street-inline'),data.listing.position);map.select(data.listing);$('#detail-title').focus({preventScroll:true});
       $('.detail-shortcuts').insertAdjacentHTML('beforeend','<button data-explore="section" data-section="property-transactions">주변 실거래</button>');
       loadNearby(id,current);
@@ -792,12 +791,6 @@ export function mountExplorer(root,{conditions,onEdit,onConditionsChange,onAnaly
       case 'pins':showPins=!showPins;button.setAttribute('aria-pressed',String(showPins));map.setVisible(showPins);break;
       case 'cadastral':button.setAttribute('aria-pressed',String(map.toggleCadastral()));break;
       case 'redevelop':{const on=await map.toggleRedevelop();button.setAttribute('aria-pressed',String(on));const legend=$('#redevelop-legend');if(legend)legend.hidden=!on;if(!on)$('#redevelop-popup').hidden=true;break;}
-      case 'all-picks':{
-        showAllPicks=!showAllPicks;button.disabled=true;
-        try{if(showAllPicks&&!pickGroups){const response=await apiFetch('/api/catalog?limit=500&cohort=existing',{signal:abort.signal}),data=await response.json();if(!response.ok||data.status!=='ready')throw new Error();pickGroups=data.groups;}
-          button.setAttribute('aria-pressed',String(showAllPicks));button.textContent=showAllPicks?'★ 터잡이 추천':'★ 터잡이 추천';map.setGroups(showAllPicks?(pickGroups||[]):(result?.groups||[]),selected,true);
-        }catch{showAllPicks=false;$('.discovery-notice').textContent='터잡이 추천을 불러오지 못했어요.';}button.disabled=false;break;
-      }
       case 'transactions':showTransactions=!showTransactions;map.setTransactionsVisible(showTransactions);syncTransactionToggle();break;
       case 'commercial':{
         const on=button.getAttribute('aria-pressed')!=='true';
@@ -833,8 +826,6 @@ export function mountExplorer(root,{conditions,onEdit,onConditionsChange,onAnaly
         if(s.key==='minRoadWidthM')criteria.minRoadWidthM=s.value??null;
         applySuggestion();break;
       }
-      case 'copy-consult':
-        try{await navigator.clipboard.writeText(`터잡이 매물 상담 요청\n${detail.listing.address}\n매매가격 ${money(detail.listing.priceWon)}\n대지 ${areaText(detail.listing.areaM2)} · 연면적 ${areaText(detail.listing.floorAreaM2)}`);button.textContent='상담 정보 복사됨';}catch{button.textContent='주소와 가격을 선택해 복사해 주세요.';}break;
       case 'favorites':setSource(source==='favorites'?'conditions':'favorites');break;
       case 'auction':setSource(source==='auction'?'conditions':'auction');break;
       case 'copy-auction':

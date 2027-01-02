@@ -12,7 +12,6 @@ import { browseCatalog, suggestCatalogChanges, validParcelGeometry, DOCUMENT_LIN
 import { buildRiskReview, buildBuildingRecords, buildParcelContext } from './risk-policy.mjs';
 import { normalizeSiteParcels } from './site-policy.mjs';
 import { normalizeLandRecord } from './land-policy.mjs';
-import { allowedReviewWrite, runCuration, readReviewBody } from './curation-api.mjs';
 import { parseAssistant, buildResult, buildAuctionResult, buildCombinedResult, hasMeaningfulFilters } from './assistant-parse.mjs';
 import { runAssistant } from './assistant-api.mjs';
 import { selectedCatalog, validListingId } from './selected-catalog.mjs';
@@ -143,10 +142,6 @@ const files = new Map([
   ['/runtime-config.mjs',['runtime-config.mjs','text/javascript']],
   ['/record-fields.mjs',['record-fields.mjs','text/javascript']],
   ['/mobile-preview.html',['mobile-preview.html','text/html']],
-  ['/curation.html',['curation.html','text/html']],
-  ['/curation.mjs',['curation.mjs','text/javascript']],
-  ['/curation.css',['curation.css','text/css']],
-  ['/admin-access.mjs',['admin-access.mjs','text/javascript']],
   ['/assistant-icon.mjs',['assistant-icon.mjs','text/javascript']],
   ['/', ['index.html','text/html']], ['/index.html',['index.html','text/html']],
   ...['terms','privacy','paid-service','refund','business-info'].map(name=>[`/${name}.html`,[`${name}.html`,'text/html']]),
@@ -415,108 +410,6 @@ createServer(async (request, response) => {
     if(apiGuardOn&&!origin&&!allowedReferer(request.headers.referer,service)){response.writeHead(403).end();return;}
     if(origin){response.setHeader('Access-Control-Allow-Origin',origin);response.setHeader('Access-Control-Allow-Credentials','true');response.setHeader('Vary','Origin');}
     if(request.method==='OPTIONS'){response.setHeader('Access-Control-Allow-Methods','GET,HEAD,POST,OPTIONS');response.setHeader('Access-Control-Allow-Headers','Content-Type');response.writeHead(204).end();return;}
-  }
-  if (request.url?.split('?')[0]==='/api/curation-image') {
-    const access=await authorizeCuration(request,service);
-    if(access!==200){send(response,request,{status:'forbidden',message:access===401?'관리자로 로그인해 주세요.':'관리자 권한을 확인할 수 없습니다.'},access);return;}
-    if(request.method!=='POST'){send(response,request,{status:'invalid'},405);return;}
-    const supabaseUrl=(process.env.SUPABASE_URL||'').replace(/\/$/,'');
-    const serviceKey=process.env.SUPABASE_SERVICE_ROLE_KEY||'';
-    const bucket=process.env.SUPABASE_BUCKET||'post-images';
-    if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(supabaseUrl)||!serviceKey){send(response,request,{status:'error',message:'이미지 저장소가 설정되지 않았습니다.'},503);return;}
-    const type=String(request.headers['content-type']||'').split(';')[0].trim().toLowerCase();
-    const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'}[type];
-    if(!ext){send(response,request,{status:'invalid',message:'이미지 파일(jpg·png·webp)만 올릴 수 있어요.'},400);return;}
-    const chunks=[];let bytes=0,tooBig=false;
-    try{for await(const chunk of request){bytes+=chunk.length;if(bytes>8*1024*1024){tooBig=true;break;}chunks.push(chunk);}}
-    catch{send(response,request,{status:'error'},400);return;}
-    if(tooBig){send(response,request,{status:'invalid',message:'이미지는 8MB 이하만 올릴 수 있어요.'},413);return;}
-    if(!bytes){send(response,request,{status:'invalid',message:'이미지가 비어 있어요.'},400);return;}
-    const objectPath=`pick-analysis/${Date.now()}-${randomUUID().slice(0,8)}.${ext}`;
-    const body=Buffer.concat(chunks);
-    const putImage=()=>fetch(`${supabaseUrl}/storage/v1/object/${bucket}/${objectPath}`,{method:'POST',headers:{Authorization:`Bearer ${serviceKey}`,'Content-Type':type,'x-upsert':'true'},body});
-    try{
-      let upload=await putImage();
-      if(!upload.ok){
-        // 공개 버킷이 없으면 만들어 한 번 더 시도한다.
-        try{await fetch(`${supabaseUrl}/storage/v1/bucket`,{method:'POST',headers:{Authorization:`Bearer ${serviceKey}`,'Content-Type':'application/json'},body:JSON.stringify({id:bucket,name:bucket,public:true})});}catch{}
-        upload=await putImage();
-      }
-      if(!upload.ok){send(response,request,{status:'error',message:'이미지를 저장하지 못했습니다.'},502);return;}
-      send(response,request,{status:'ready',url:`${supabaseUrl}/storage/v1/object/public/${bucket}/${objectPath}`});
-    }catch{send(response,request,{status:'error',message:'이미지를 저장하지 못했습니다.'},502);}
-    return;
-  }
-  if (request.url?.split('?')[0]==='/api/curation') {
-    const access=await authorizeCuration(request,service);
-    if(access!==200){send(response,request,{status:'forbidden',message:access===401?'관리자로 로그인해 주세요.':'관리자 권한을 확인할 수 없습니다.'},access);return;}
-    if (!['GET','HEAD','POST'].includes(request.method)) {send(response,request,{status:'invalid'},405);return;}
-    if(request.method==='POST'&&!(service.production?/^application\/json(?:\s*;|$)/i.test(request.headers['content-type']||''):allowedReviewWrite(request))){send(response,request,{status:'forbidden'},403);return;}
-    let input;
-    if(request.method==='POST') {
-      try {input=await readReviewBody(request);} catch {send(response,request,{status:'invalid'},400);return;}
-    }
-    try {
-      const params=new URL(request.url,'http://localhost').searchParams;
-      if(request.method==='GET'&&params.get('mode')==='source-meta') {
-        const snapshot=await sourceSnapshot();
-        send(response,request,snapshot?.status==='ready'?{status:'ready',count:Array.isArray(snapshot.rows)?snapshot.rows.length:0,meta:snapshot.meta||{},cachedAt:snapshot.cachedAt}:{status:'missing',count:0});
-        return;
-      }
-      const operation=request.method==='POST'?'update':params.get('mode')==='sources'?'sources':'list';
-      if(request.method==='GET'&&operation==='list') {
-        const snapshot=await registeredSnapshot();
-        if(snapshot?.status==='ready') {send(response,request,{...snapshot,mode:'snapshot'});return;}
-      }
-      if(request.method==='GET'&&operation==='sources'&&params.get('refresh')!=='1') {
-        const snapshot=await sourceSnapshot();
-        if(snapshot?.status==='ready') {send(response,request,{...snapshot,mode:'snapshot'});return;}
-      }
-      const result=await runCuration(root,operation,input);
-      if(request.method==='POST'&&result.status==='saved'&&(process.env.TEOJABI_DATA_SOURCE==='supabase')) {
-        const python=process.env.TEOJABI_PYTHON;
-        if(!python)throw new Error('Python not configured');
-        curationRefreshQueue=curationRefreshQueue.catch(()=>{}).then(async()=>{
-          for(const script of ['automation/assign_service_numbers.py','automation/prepare_selected_preview.py','refresh-zoning.py','refresh-development.py']) {
-            await execute(python,['-X','utf8',join(root,script),...(script.startsWith('refresh-')?['--selected']:[])],{windowsHide:true,timeout:180000,maxBuffer:32*1024*1024,encoding:'utf8'});
-          }
-          await syncSnapshots();
-          catalogPromise=zoningPromise=developmentPromise=normalizedCatalogPromise=null;catalogVersion=0;
-          registeredSnapshotCache=null;registeredSnapshotCachedAt=0;
-        });
-      }
-      if(request.method==='POST'&&result.status==='refreshed'&&(process.env.TEOJABI_DATA_SOURCE==='supabase')) {
-        const python=process.env.TEOJABI_PYTHON;if(!python)throw new Error('Python not configured');
-        for(const script of ['automation/assign_service_numbers.py','automation/prepare_selected_preview.py','refresh-zoning.py','refresh-development.py'])await execute(python,['-X','utf8',join(root,script),...(script.startsWith('refresh-')?['--selected']:[])],{windowsHide:true,timeout:180000,maxBuffer:32*1024*1024,encoding:'utf8'});
-        await syncSnapshots();
-        catalogPromise=zoningPromise=developmentPromise=normalizedCatalogPromise=null;catalogVersion=0;
-      }
-      if(request.method==='POST'&&result.status==='deleted') {
-        catalogPromise=zoningPromise=developmentPromise=normalizedCatalogPromise=null;catalogVersion=0;
-        if(['delete','bulk_delete','delete_all_picks'].includes(input?.action)&&process.env.TEOJABI_DATA_SOURCE==='supabase') {
-          const python=process.env.TEOJABI_PYTHON;
-          if(python)curationRefreshQueue=curationRefreshQueue.catch(()=>{}).then(async()=>{
-            for(const script of ['automation/assign_service_numbers.py','automation/prepare_selected_preview.py'])await execute(python,['-X','utf8',join(root,script)],{windowsHide:true,timeout:180000,maxBuffer:32*1024*1024,encoding:'utf8'});
-            await syncSnapshots();
-            catalogPromise=zoningPromise=developmentPromise=normalizedCatalogPromise=null;catalogVersion=0;
-            registeredSnapshotCache=null;registeredSnapshotCachedAt=0;
-          });
-        }
-      }
-      if(request.method==='POST'&&input?.action==='auto_select_200'&&result.status==='refreshed'&&process.env.TEOJABI_DATA_SOURCE!=='supabase') {
-        await execute(process.env.TEOJABI_PYTHON || 'C:/Users/yoon/AppData/Local/Programs/Python/Python310/python.exe',
-          ['-X','utf8',join(root,'automation/prepare_selected_preview.py')],{windowsHide:true,timeout:180000,maxBuffer:32*1024*1024,encoding:'utf8'});
-        catalogPromise=zoningPromise=developmentPromise=normalizedCatalogPromise=null;catalogVersion=0;
-      }
-      // 삭제 직후 관리자 화면이 예전 스냅샷을 다시 읽어 '살아나는' 일이 없도록 스냅샷 재생성을 기다린다.
-      if(request.method==='POST'&&result.status==='deleted'&&['delete','bulk_delete','delete_all_picks'].includes(input?.action)){
-        try{await curationRefreshQueue;}catch{}
-      }
-      if(request.method==='POST'){registeredSnapshotCache=null;registeredSnapshotCachedAt=0;sourceSnapshotCache=null;sourceSnapshotCachedAt=0;}
-      if(operation==='sources'){sourceSnapshotCache=null;sourceSnapshotCachedAt=0;}
-      send(response,request,result,result.status==='conflict'?409:result.status==='invalid'?400:200);
-    } catch {send(response,request,{status:'error',message:'로컬 후보 테이블을 불러오지 못했습니다.'},503);}
-    return;
   }
   if (request.url?.split('?')[0]==='/api/public-data-status') {
     const access=await authorizeCuration(request,service);
@@ -933,7 +826,7 @@ createServer(async (request, response) => {
     } catch { send(response,request,{status:'error',message:'경매 자료를 불러오지 못했습니다.'},503); }
     return;
   }
-  if (path === '/api/activity' || path === '/api/recommendations') {
+  if (path === '/api/activity') {
     try {
       let result;
       if (path === '/api/activity') {

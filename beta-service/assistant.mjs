@@ -7,7 +7,7 @@ import { renderInlineContext, renderFarSummary } from './inline-context.mjs';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = won => won > 0 ? `${(won / 1e8).toLocaleString('ko-KR', { maximumFractionDigits: 2 })}억` : '가격 미기재';
 const area = value => value > 0 ? formatArea(value, getAreaDisplayUnit()) : '면적 미기재';
-const originLabel = origin => ({ premium: '★ 터잡이 추천', registered: '터잡이 등록', disco: '디스코 매물', naver: '네이버 매물', auction: '경매 물건', onbid: '공매 물건' }[origin] || '네이버 매물');
+const originLabel = origin => ({ naver: '네이버 매물', auction: '경매 물건', onbid: '공매 물건' }[origin] || '네이버 매물');
 const publicSale = origin => origin === 'auction' || origin === 'onbid';
 import { ASSISTANT_ROBOT } from './assistant-icon.mjs';
 export { ASSISTANT_ROBOT };
@@ -27,7 +27,7 @@ const BUDGET_PRESETS = [10, 20, 30, 50, 100, 200];
 const AREA_PRESETS = [50, 100, 200, 300, 500];
 const ROAD_PRESETS = [4, 6, 8, 12];
 const DISTANCE_PRESETS = [100, 200, 300, 500, 1000];
-const SOURCE_ORDER = ['premium', 'registered', 'auction', 'onbid', 'naver', 'disco'];
+const SOURCE_ORDER = ['auction', 'onbid', 'naver'];
 // 출처별로 3개씩 번갈아 섞어, 한 소스(경매 등)만 뒤로 밀리지 않게 한다.
 function mixGroups(groups) {
   const buckets = new Map(SOURCE_ORDER.map(origin => [origin, []]));

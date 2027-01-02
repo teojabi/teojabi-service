@@ -1,7 +1,7 @@
 import { apiFetch, getRuntime } from './api-client.mjs';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const GUEST_FAVORITES_KEY='teojabi.guest-favorites.v1';
-const favoriteKey=/^(?:naver:\d{1,30}|naver-land:\d{1,30}|premium:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|disco:[A-Za-z0-9]{4,24}|auction:[A-Za-z0-9]{4,40}|onbid:[A-Za-z0-9-]{4,30}(?:::[A-Za-z0-9-]{1,30})?)$/;
+const favoriteKey=/^(?:naver:\d{1,30}|naver-land:\d{1,30}|auction:[A-Za-z0-9]{4,40}|onbid:[A-Za-z0-9-]{4,30}(?:::[A-Za-z0-9-]{1,30})?)$/;
 const validGuestFavorite=item=>item&&item.kind==='favorite'&&typeof item.key==='string'&&favoriteKey.test(item.key)&&item.payload?.id===item.key;
 export class MemberStore extends EventTarget {
   constructor(storage=globalThis.localStorage){super();this.items=[];this.user=null;this.status='idle';this.base='';this.storage=storage;}
@@ -68,7 +68,7 @@ function loginChoices(){return `<div class="login-provider-grid" aria-label="간
 export function openLogin(){openMember('login');}
 
 const previewItems=[
-  {kind:'favorite',key:'premium:eb3a7fa1-4e4f-4c75-bc0f-c6dad1326e67',payload:{id:'premium:eb3a7fa1-4e4f-4c75-bc0f-c6dad1326e67',address:'서울특별시 중구 을지로 상권 후보',priceWon:4200000000,areaM2:187,floorAreaM2:612},updatedAt:new Date().toISOString()},
+  {kind:'favorite',key:'naver:2647532280',payload:{id:'naver:2647532280',address:'서울특별시 중구 을지로 상권 후보',priceWon:4200000000,areaM2:187,floorAreaM2:612},updatedAt:new Date().toISOString()},
   {kind:'favorite',key:'naver:2647532280',payload:{id:'naver:2647532280',address:'서울특별시 중랑구 면목동 634-21',priceWon:10000000000,areaM2:248.5,floorAreaM2:1342.2},updatedAt:new Date(Date.now()-86400000).toISOString()},
   {kind:'condition',key:'preview-condition',payload:{name:'상업지역 신축 검토',budgetWon:10000000000,districts:['중구','종로구'],purpose:'new-build',minAreaM2:231,maxAreaM2:496,zones:['상업지역'],sort:'price'},updatedAt:new Date(Date.now()-172800000).toISOString()},
   {kind:'analysis',key:'preview-analysis',payload:{name:'내 땅 검토 예시',pnus:['1114016200100010000','1114016200100020000'],fields:{landArea:328.1,far:800,bcr:60,height:60},memo:'지도에서 선택한 필지 기준으로 공사비와 확인사항을 검토한 예시입니다.'},updatedAt:new Date(Date.now()-259200000).toISOString()},
@@ -82,7 +82,7 @@ export function previewMember(){
 }
 let closeCurrent;
 const labels={favorite:'찜한 매물',condition:'관심 조건',analysis:'내 땅 검토',feedback:'매물 의견'};
-const SOURCE_LABEL={premium:'터잡이 추천',registered:'터잡이 등록',disco:'디스코 매물',naver:'네이버 매물','naver-land':'네이버 매물',auction:'경매 물건',onbid:'공매 물건'};
+const SOURCE_LABEL={naver:'네이버 매물','naver-land':'네이버 매물',auction:'경매 물건',onbid:'공매 물건'};
 const DEAL_LABEL={whole:'건물 통',floor:'층',unit:'호실',land:'토지',vehicle:'차량'};
 const feedbackLabel={like:'좋아요',dislike:'아쉬워요',hide:'목록에서 숨김'};
 const moneyText=v=>Number(v)>0?`${(Number(v)/1e8).toLocaleString('ko-KR',{maximumFractionDigits:2})}억원`:'가격 미기재';
