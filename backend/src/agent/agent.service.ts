@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHash } from 'crypto';
+import { validateItem } from '../discovery/discovery.validation';
 
 const DISCLAIMER = '공시·원문 기반 사실 요약이며, 실제 거래·입찰 전 공식 등기/현장 확인이 필요합니다.';
 const AGENT_SIGNUP_URL = 'https://teojabi.com/agent.html';
@@ -50,6 +51,12 @@ function formatWon(value: unknown): string | null {
 }
 function pnuValue(value: unknown): string | null {
   return typeof value === 'string' && /^[0-9]{19}$/.test(value) ? value : null;
+}
+function limitArray(value: unknown, max: number) {
+  return Array.isArray(value) ? value.slice(0, max) : value ?? null;
+}
+function arrayLength(value: unknown) {
+  return Array.isArray(value) ? value.length : 0;
 }
 function parseRef(address: string, pnu: string | null) {
   let normalized = String(address || '').replace(/\s+/g, ' ').trim();
@@ -215,7 +222,7 @@ export class AgentService {
     };
   }
   async searchListings(args: Record<string, any> = {}) {
-    const size = Math.max(1, Math.min(50, int(args.size, 20) ?? 20));
+    const size = Math.max(1, Math.min(50, int(args.size ?? args.limit, 20) ?? 20));
     const page = Math.max(1, int(args.page, 1) ?? 1);
     return this.rpc<any>('teojabi_agent_search_listings', {
       p_districts: Array.isArray(args.districts) ? args.districts : null,
@@ -230,6 +237,9 @@ export class AgentService {
       p_sort: args.sort ?? 'price',
       p_page: page,
       p_size: size,
+      p_exclude_education: args.exclude_education === true,
+      p_exclude_heritage: args.exclude_heritage === true,
+      p_only_tourism: args.only_tourism === true,
     });
   }
   private pickAuctionRow(row: any) {
@@ -322,15 +332,58 @@ export class AgentService {
       : [];
     return this.contract({ status: raw?.status ?? 'ready', total: raw?.total ?? rows.length, page: raw?.page ?? 1, size: raw?.size ?? 20, rows }, 'court_auction', updatedAt);
   }
+  private pickAuctionDetail(detail: any) {
+    if (!detail || typeof detail !== 'object') return null;
+    return {
+      acquired_rights: detail.acquired_rights ?? null,
+      legal_superficies: detail.legal_superficies ?? null,
+      item_remark: detail.item_remark ?? null,
+      sale_remark: detail.sale_remark ?? null,
+      claim_amt: num(detail.claim_amt),
+      receipt_date: detail.receipt_date ?? null,
+      dividend_deadline: detail.dividend_deadline ?? null,
+      senior_mortgage_date: detail.senior_mortgage_date ?? null,
+      appraisal_amt: num(detail.appraisal_amt),
+      fail_count: num(detail.fail_count),
+      min_price: num(detail.min_price),
+      sale_date: detail.sale_date ?? null,
+      sale_place: detail.sale_place ?? null,
+      decision_date: detail.decision_date ?? null,
+      cs_name: detail.cs_name ?? null,
+      progress_cd: detail.progress_cd ?? null,
+      judge_name: detail.judge_name ?? null,
+      dept_name: detail.dept_name ?? null,
+      dept_tel: detail.dept_tel ?? null,
+      exec_tel: detail.exec_tel ?? null,
+      obj_address: detail.obj_address ?? null,
+      area_m2: num(detail.area_m2),
+      pnu: pnuValue(detail.pnu),
+      deposit_rate: num(detail.deposit_rate),
+      gds_status_cd: detail.gds_status_cd ?? null,
+      fetched_at: detail.fetched_at ?? null,
+      photos: limitArray(detail.photos, 3),
+      photos_total: arrayLength(detail.photos),
+      not_registered_buildings: limitArray(detail.not_registered_buildings, 3),
+      not_registered_buildings_total: arrayLength(detail.not_registered_buildings),
+      objects: limitArray(detail.objects, 2),
+      objects_total: arrayLength(detail.objects),
+      appraisal_items: limitArray(detail.appraisal_items, 3),
+      appraisal_items_total: arrayLength(detail.appraisal_items),
+      lots: limitArray(detail.lots, 5),
+      lots_total: arrayLength(detail.lots),
+      round_history: limitArray(detail.round_history, 5),
+      round_history_total: arrayLength(detail.round_history),
+      around_stats: detail.around_stats ?? null,
+      summary_only: true,
+    };
+  }
   async getAuction(docid: string) {
     if (!/^[A-Za-z0-9_-]{4,40}$/.test(docid)) return this.contract({ status: 'invalid', reason: 'INVALID_DOCID' }, 'court_auction', null);
     const raw = await this.edge('auction', `/api/auctions/${encodeURIComponent(docid)}`);
     if (raw?.status !== 'ready' || !raw.item) return this.contract({ status: raw?.status ?? 'missing' }, 'court_auction', null);
     const item = raw.item;
     const itemFull = Object.fromEntries(Object.entries(item).filter(([key]) => key !== 'raw'));
-    const detail = raw.detail && typeof raw.detail === 'object'
-      ? Object.fromEntries(Object.entries(raw.detail).filter(([key]) => !['raw', 'raw_file'].includes(key)))
-      : null;
+    const detail = this.pickAuctionDetail(raw.detail);
     const updatedAt = item.crawled_at ?? null;
     return this.contract({
       status: 'ready',
@@ -446,13 +499,33 @@ export class AgentService {
       source_detail: 'commercial_districts, commercial_sales, commercial_population',
     }, 'commercial_estimate', updatedAt);
   }
+  private geometryCenter(geometry: any): { lat: number; lng: number } | null {
+    const points: Array<[number, number]> = [];
+    const walk = (value: any) => {
+      if (!Array.isArray(value)) return;
+      if (value.length >= 2 && typeof value[0] === 'number' && typeof value[1] === 'number') {
+        points.push([value[0], value[1]]);
+        return;
+      }
+      for (const item of value) walk(item);
+    };
+    walk(geometry?.coordinates);
+    if (!points.length) return null;
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const [x, y] of points) {
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+    }
+    return { lat: (minY + maxY) / 2, lng: (minX + maxX) / 2 };
+  }
   async nearbyTransactions(args: Record<string, any> = {}) {
     const id = String(args.id ?? '').trim();
     const lat = num(args.lat);
     const lng = num(args.lng);
+    let pnu = pnuValue(args.pnu);
     let listing: any = null;
     if (id) {
-      if (!/^(?:(?:listing|naver|naver-land):\d{1,30}|premium:[a-f0-9-]{36}|auction:[A-Za-z0-9]{4,40}|onbid:[A-Za-z0-9:._-]{4,80})$/.test(id)) {
+      if (!/^(?:(?:listing|naver|naver-land):\d{1,30}|auction:[A-Za-z0-9]{4,40}|onbid:[A-Za-z0-9:._-]{4,80})$/.test(id)) {
         return this.contract({ status: 'invalid', reason: 'INVALID_LISTING_ID' }, 'market_reference', null);
       }
       if (id.startsWith('listing:') || id.startsWith('naver:') || id.startsWith('naver-land:')) {
@@ -476,15 +549,23 @@ export class AgentService {
           if (raw) listing = { id, pnu: pnuValue(raw.pnu), position: raw.lat && raw.lng ? { lat: Number(raw.lat), lng: Number(raw.lng) } : null, kind: 'building' };
         }
       }
-    } else if (lat != null && lng != null && Number.isFinite(lat) && Number.isFinite(lng)) {
-      let pnu = pnuValue(args.pnu);
-      if (!pnu) {
-        const near = await this.rpc<any>('teojabi_nearest_parcel', { p_lat: lat, p_lng: lng }).catch(() => null);
+    } else if ((lat != null && lng != null && Number.isFinite(lat) && Number.isFinite(lng)) || pnu) {
+      let position: { lat: number; lng: number } | null =
+        lat != null && lng != null && Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
+      if (position && !pnu) {
+        const near = await this.rpc<any>('teojabi_nearest_parcel', { p_lat: position.lat, p_lng: position.lng }).catch(() => null);
         if (near?.status === 'ready' && near.pnu && near.distanceM <= 150) pnu = near.pnu;
       }
-      listing = { id, pnu, position: { lat, lng }, kind: args.kind === 'land' ? 'land' : 'building' };
+      if (!position && pnu) {
+        const parcel = await this.rpc<any>('teojabi_parcel', { p_pnu: pnu });
+        position = this.geometryCenter(parcel?.geometry);
+        if (!position) throw new Error('PNU 위치를 확인할 수 없습니다.');
+      }
+      listing = { id, pnu, position, kind: args.kind === 'land' ? 'land' : 'building' };
     }
-    if (!listing || !listing.position) return this.contract({ status: 'missing', cases: [] }, 'market_reference', null);
+    if (!listing || !listing.position) {
+      return this.contract({ status: 'missing', cases: [] }, 'market_reference', null);
+    }
     const raw = await this.rpc<any>('teojabi_nearby_transactions', { p_query: listing.position });
     if (!raw || raw.status !== 'ready') throw new Error('Nearby data unavailable');
     const updatedAt = await this.latestColumn('disco_raw', 'crawled_at');
@@ -515,26 +596,162 @@ export class AgentService {
       cases,
     }, 'market_reference', updatedAt);
   }
+  async saveToFavorites(userId: string, args: Record<string, any> = {}) {
+    const rawIds = Array.isArray(args.listing_ids) ? args.listing_ids : [];
+    const ids = [...new Set(rawIds.map((value: any) => String(value ?? '').trim()).filter(Boolean))];
+    if (!ids.length) throw new Error('listing_ids is required');
+    if (ids.length > 20) throw new Error('listing_ids can contain at most 20 items');
+
+    const existingRes = await fetch(
+      `${this.supabaseUrl}/rest/v1/discovery_item?user_id=eq.${encodeURIComponent(userId)}&kind=eq.favorite&select=item_key`,
+      { headers: this.authHeaders() },
+    );
+    const existingRows = existingRes.ok ? await existingRes.json().catch(() => []) : [];
+    const existingKeys = new Set((Array.isArray(existingRows) ? existingRows : []).map((row: any) => String(row.item_key)));
+
+    const prepared: Array<{ internalKey: string; payload: any }> = [];
+    for (const id of ids) {
+      if (id.startsWith('listing:') || id.startsWith('naver:')) {
+        const numText = id.split(':').slice(1).join(':');
+        if (!/^\d{1,30}$/.test(numText)) throw new Error(`invalid listing id: ${id}`);
+        const internalKey = `naver:${numText}`;
+        const raw = await this.rpc<any>('teojabi_naver_listing', { p_num: numText });
+        if (!raw || raw.status !== 'ready') throw new Error(`listing not found: ${id}`);
+        prepared.push({
+          internalKey,
+          payload: validateItem('favorite', internalKey, {
+            id: internalKey,
+            address: raw.address ?? '',
+            priceWon: num(raw.priceWon),
+            areaM2: num(raw.areaM2),
+            floorAreaM2: num(raw.floorAreaM2),
+          }),
+        });
+      } else if (id.startsWith('auction:')) {
+        const docid = id.slice('auction:'.length);
+        if (!/^[A-Za-z0-9_-]{4,40}$/.test(docid)) throw new Error(`invalid auction id: ${id}`);
+        const raw = await this.rpc<any>('teojabi_auction_item', { p_docid: docid });
+        if (!raw) throw new Error(`auction not found: ${id}`);
+        prepared.push({
+          internalKey: id,
+          payload: validateItem('favorite', id, {
+            id,
+            address: raw.full_address ?? '',
+            priceWon: num(raw.min_price),
+            areaM2: num(raw.area_max),
+            saleDate: raw.sale_date ?? undefined,
+          }),
+        });
+      } else if (id.startsWith('onbid:')) {
+        const rest = id.slice('onbid:'.length);
+        const [cltr, pbct] = rest.split('::');
+        if (!/^[A-Za-z0-9-]{4,30}$/.test(cltr || '') || (pbct && !/^[A-Za-z0-9-]{1,30}$/.test(pbct))) {
+          throw new Error(`invalid onbid id: ${id}`);
+        }
+        const query = pbct
+          ? `onbid_item?cltr_mng_no=eq.${encodeURIComponent(cltr)}&pbct_cdtn_no=eq.${encodeURIComponent(pbct)}`
+          : `onbid_item?cltr_mng_no=eq.${encodeURIComponent(cltr)}`;
+        const res = await fetch(`${this.supabaseUrl}/rest/v1/${query}&limit=1`, { headers: this.authHeaders() });
+        const rows = res.ok ? await res.json().catch(() => []) : [];
+        const raw = Array.isArray(rows) ? rows[0] : null;
+        if (!raw) throw new Error(`onbid not found: ${id}`);
+        prepared.push({
+          internalKey: id,
+          payload: validateItem('favorite', id, {
+            id,
+            address: raw.full_address ?? '',
+            priceWon: num(raw.lowst_bid_prc),
+            areaM2: num(raw.land_area_m2 ?? raw.building_area_m2),
+            saleDate: raw.bid_end_dt ?? undefined,
+          }),
+        });
+      } else {
+        throw new Error(`unsupported listing id: ${id}`);
+      }
+    }
+
+    if (existingKeys.size + prepared.filter((item) => !existingKeys.has(item.internalKey)).length > 100) {
+      throw new Error('favorite limit is 100');
+    }
+
+    for (const item of prepared) {
+      const response = await fetch(
+        `${this.supabaseUrl}/rest/v1/discovery_item?on_conflict=user_id,kind,item_key`,
+        {
+          method: 'POST',
+          headers: { ...this.authHeaders(), Prefer: 'resolution=merge-duplicates,return=minimal' },
+          body: JSON.stringify({
+            user_id: userId,
+            kind: 'favorite',
+            item_key: item.internalKey,
+            payload: item.payload,
+            updated_at: new Date().toISOString(),
+          }),
+        },
+      );
+      if (!response.ok) {
+        const text = await response.text().catch(() => '');
+        throw new Error(`favorite save failed (${response.status}) ${text.slice(0, 120)}`);
+      }
+    }
+
+    return {
+      status: 'ready',
+      saved_count: prepared.length,
+      saved_ids: ids,
+      message: '사이트의 내 보관함 > 찜한 매물에서 확인할 수 있습니다.',
+      verification_required: true,
+    };
+  }
+  private validateToolArgs(name: string, args: Record<string, any>) {
+    const tool = this.tools().find((item: any) => item.name === name);
+    if (!tool) throw new Error(`unknown tool: ${name}`);
+    if (!args || typeof args !== 'object' || Array.isArray(args)) throw new Error('arguments must be an object');
+    const schema: any = tool.inputSchema || {};
+    const props: Record<string, any> = schema.properties || {};
+    for (const key of schema.required || []) {
+      const value = args[key];
+      if (value == null || value === '' || (Array.isArray(value) && value.length === 0)) {
+        throw new Error(`missing required argument: ${key}`);
+      }
+    }
+    for (const [key, value] of Object.entries(args)) {
+      if (!(key in props)) throw new Error(`unknown argument: ${key}`);
+      if (value == null) continue;
+      const def: any = props[key];
+      if (def.type === 'array' && !Array.isArray(value)) throw new Error(`invalid argument: ${key}`);
+      if (def.type === 'string' && typeof value !== 'string') throw new Error(`invalid argument: ${key}`);
+      if ((def.type === 'number' || def.type === 'integer') && (typeof value !== 'number' || !Number.isFinite(value))) {
+        throw new Error(`invalid argument: ${key}`);
+      }
+      if (def.type === 'boolean' && typeof value !== 'boolean') throw new Error(`invalid argument: ${key}`);
+      if (def.enum && !def.enum.includes(value)) throw new Error(`invalid argument: ${key}`);
+    }
+  }
   tools() {
     return [
       {
         name: 'search_listings',
-        description: '서울 상업용 매물을 조건으로 검색한다. 가입 후 무료. 주소·PNU·원 단위 가격 포함.',
+        description: '서울 상업용 매물을 조건으로 검색한다. 가입 후 무료. 주소·PNU·원 단위 가격과 교육·문화재·관광 플래그를 포함한다.',
         inputSchema: {
           type: 'object',
           properties: {
-            districts: { type: 'array', items: { type: 'string' } },
-            dong: { type: 'string' },
-            q: { type: 'string' },
-            budget_won: { type: 'integer' },
-            kind: { type: 'string', enum: ['land', 'building'] },
-            min_area_m2: { type: 'number' },
-            max_area_m2: { type: 'number' },
-            zones: { type: 'array', items: { type: 'string' } },
-            min_road_width_m: { type: 'number' },
-            sort: { type: 'string', enum: ['price', 'area', 'recent'], default: 'price' },
-            page: { type: 'integer', minimum: 1, default: 1 },
-            size: { type: 'integer', minimum: 1, maximum: 50, default: 20 },
+            districts: { type: 'array', items: { type: 'string' }, description: '서울 자치구 목록(예: 강남구, 송파구)' },
+            dong: { type: 'string', description: '법정동 이름 일부' },
+            q: { type: 'string', description: '주소·동·용도·매물번호·PNU 검색어' },
+            budget_won: { type: 'integer', description: '매매가 상한(원)' },
+            kind: { type: 'string', enum: ['land', 'building'], description: '토지/건물 구분' },
+            min_area_m2: { type: 'number', description: '최소 대지면적(㎡)' },
+            max_area_m2: { type: 'number', description: '최대 대지면적(㎡)' },
+            zones: { type: 'array', items: { type: 'string' }, description: '용도지역(예: 상업지역, 일반상업지역)' },
+            min_road_width_m: { type: 'number', description: '최소 도로폭(m)' },
+            exclude_education: { type: 'boolean', description: '교육보호구역 해당 매물 제외' },
+            exclude_heritage: { type: 'boolean', description: '문화재보존구역 해당 매물 제외' },
+            only_tourism: { type: 'boolean', description: '관광특화구역 해당 매물만 조회' },
+            sort: { type: 'string', enum: ['price', 'area', 'recent'], description: '정렬(가격 낮은순·면적 큰순·최근)' },
+            page: { type: 'integer', minimum: 1, default: 1, description: '페이지 번호' },
+            size: { type: 'integer', minimum: 1, maximum: 50, default: 20, description: '페이지당 건수(최대 50)' },
+            limit: { type: 'integer', minimum: 1, maximum: 50, description: 'size의 별칭(최대 50)' },
           },
         },
       },
@@ -544,32 +761,36 @@ export class AgentService {
         inputSchema: {
           type: 'object',
           properties: {
-            districts: { type: 'array', items: { type: 'string' } },
-            usages: { type: 'array', items: { type: 'string' } },
-            zones: { type: 'array', items: { type: 'string' } },
-            kind: { type: 'string', enum: ['land', 'building'] },
-            deal_type: { type: 'string', enum: ['whole', 'floor', 'unit', 'land'] },
-            sale_kind: { type: 'string', enum: ['whole', 'share', 'bundle'] },
-            min_price_won: { type: 'integer' },
-            max_price_won: { type: 'integer' },
-            max_bid_rate: { type: 'number' },
-            min_fail_count: { type: 'integer' },
-            max_fail_count: { type: 'integer' },
-            min_area_m2: { type: 'number' },
-            max_area_m2: { type: 'number' },
-            sale_from: { type: 'string' },
-            sale_to: { type: 'string' },
-            q: { type: 'string' },
-            sort: { type: 'string', enum: ['sale', 'price', 'price_desc', 'fail', 'area'] },
-            page: { type: 'integer', minimum: 1, default: 1 },
-            size: { type: 'integer', minimum: 1, maximum: 50, default: 20 },
+            districts: { type: 'array', items: { type: 'string' }, description: '서울 자치구 목록' },
+            usages: { type: 'array', items: { type: 'string' }, description: '용도 필터 목록' },
+            zones: { type: 'array', items: { type: 'string' }, description: '용도지역 필터 목록' },
+            kind: { type: 'string', enum: ['land', 'building'], description: '토지/건물 구분' },
+            deal_type: { type: 'string', enum: ['whole', 'floor', 'unit', 'land'], description: '거래 구분' },
+            sale_kind: { type: 'string', enum: ['whole', 'share', 'bundle'], description: '매각 구분' },
+            min_price_won: { type: 'integer', description: '최저매각가 하한(원)' },
+            max_price_won: { type: 'integer', description: '최저매각가 상한(원)' },
+            max_bid_rate: { type: 'number', description: '최저가율 상한(%)' },
+            min_fail_count: { type: 'integer', description: '최소 유찰 횟수' },
+            max_fail_count: { type: 'integer', description: '최대 유찰 횟수' },
+            min_area_m2: { type: 'number', description: '최소 면적(㎡)' },
+            max_area_m2: { type: 'number', description: '최대 면적(㎡)' },
+            sale_from: { type: 'string', description: '매각기일 시작일(YYYY-MM-DD)' },
+            sale_to: { type: 'string', description: '매각기일 종료일(YYYY-MM-DD)' },
+            q: { type: 'string', description: '주소·사건번호·용도 검색어' },
+            sort: { type: 'string', enum: ['sale', 'price', 'price_desc', 'fail', 'area'], description: '정렬 기준' },
+            page: { type: 'integer', minimum: 1, default: 1, description: '페이지 번호' },
+            size: { type: 'integer', minimum: 1, maximum: 50, default: 20, description: '페이지당 건수(최대 50)' },
           },
         },
       },
       {
         name: 'get_auction',
-        description: '법원경매 물건 상세(권리·비고·사진·회차·주변 통계 포함)를 조회한다. 가입 후 무료.',
-        inputSchema: { type: 'object', properties: { docid: { type: 'string' } }, required: ['docid'] },
+        description: '법원경매 물건 상세(권리·비고·사진 일부·회차·주변 통계 요약)를 조회한다. 가입 후 무료.',
+        inputSchema: {
+          type: 'object',
+          properties: { docid: { type: 'string', description: '경매 물건 문서ID(list_auctions의 source_id 또는 id)' } },
+          required: ['docid'],
+        },
       },
       {
         name: 'list_onbid',
@@ -577,47 +798,59 @@ export class AgentService {
         inputSchema: {
           type: 'object',
           properties: {
-            districts: { type: 'array', items: { type: 'string' } },
-            usages: { type: 'array', items: { type: 'string' } },
-            zones: { type: 'array', items: { type: 'string' } },
-            q: { type: 'string' },
-            deal_type: { type: 'string', enum: ['whole', 'floor', 'unit', 'land'] },
-            min_price_won: { type: 'integer' },
-            max_price_won: { type: 'integer' },
-            min_area_m2: { type: 'number' },
-            max_area_m2: { type: 'number' },
-            sort: { type: 'string', enum: ['bid', 'price', 'price_desc', 'appraisal'] },
-            page: { type: 'integer', minimum: 1, default: 1 },
-            size: { type: 'integer', minimum: 1, maximum: 50, default: 20 },
+            districts: { type: 'array', items: { type: 'string' }, description: '서울 자치구 목록' },
+            usages: { type: 'array', items: { type: 'string' }, description: '용도 필터 목록' },
+            zones: { type: 'array', items: { type: 'string' }, description: '용도지역 필터 목록' },
+            q: { type: 'string', description: '물건명·주소 검색어' },
+            deal_type: { type: 'string', enum: ['whole', 'floor', 'unit', 'land'], description: '거래 구분' },
+            min_price_won: { type: 'integer', description: '최저입찰가 하한(원)' },
+            max_price_won: { type: 'integer', description: '최저입찰가 상한(원)' },
+            min_area_m2: { type: 'number', description: '최소 면적(㎡)' },
+            max_area_m2: { type: 'number', description: '최대 면적(㎡)' },
+            sort: { type: 'string', enum: ['bid', 'price', 'price_desc', 'appraisal'], description: '정렬 기준' },
+            page: { type: 'integer', minimum: 1, default: 1, description: '페이지 번호' },
+            size: { type: 'integer', minimum: 1, maximum: 50, default: 20, description: '페이지당 건수(최대 50)' },
           },
         },
       },
       {
         name: 'get_onbid',
         description: '온비드 공매 물건 상세(임대차·등기·점유·감정·결과 이력 포함)를 조회한다. 가입 후 무료.',
-        inputSchema: { type: 'object', properties: { key: { type: 'string' } }, required: ['key'] },
+        inputSchema: {
+          type: 'object',
+          properties: { key: { type: 'string', description: '<물건관리번호> 또는 <물건관리번호>::<공매조건번호>' } },
+          required: ['key'],
+        },
       },
       {
         name: 'get_parcel_basic',
         description: 'PNU로 필지의 기본 현황을 조회한다. 가입 후 무료.',
-        inputSchema: { type: 'object', properties: { pnu: { type: 'string' } }, required: ['pnu'] },
+        inputSchema: {
+          type: 'object',
+          properties: { pnu: { type: 'string', description: '19자리 PNU' } },
+          required: ['pnu'],
+        },
       },
       {
         name: 'get_parcel_details',
         description: 'PNU로 필지의 공부·계획 상세(건축물대장·토지대장·지구단위계획)를 조회한다. 가입 후 무료.',
-        inputSchema: { type: 'object', properties: { pnu: { type: 'string' } }, required: ['pnu'] },
+        inputSchema: {
+          type: 'object',
+          properties: { pnu: { type: 'string', description: '19자리 PNU' } },
+          required: ['pnu'],
+        },
       },
       {
         name: 'get_nearby_transactions',
-        description: '매물·좌표 주변 거래 참고 사례를 조회한다. 외부 수집 데이터 기반이며 취소 여부가 unconfirmed일 수 있다. 가입 후 무료.',
+        description: '매물 ID·좌표·PNU 주변의 거래 참고 사례를 조회한다. 외부 수집 데이터 기반이며 취소 여부가 unconfirmed일 수 있다. 가입 후 무료.',
         inputSchema: {
           type: 'object',
           properties: {
-            id: { type: 'string' },
-            lat: { type: 'number' },
-            lng: { type: 'number' },
-            pnu: { type: 'string' },
-            kind: { type: 'string', enum: ['land', 'building'] },
+            id: { type: 'string', description: 'listing:<번호>, auction:<docid>, onbid:<key> 등' },
+            lat: { type: 'number', description: '기준 위도' },
+            lng: { type: 'number', description: '기준 경도' },
+            pnu: { type: 'string', description: '19자리 PNU(좌표 없이 필지 중심으로 조회)' },
+            kind: { type: 'string', enum: ['land', 'building'], description: '필지 종류' },
           },
         },
       },
@@ -627,16 +860,29 @@ export class AgentService {
         inputSchema: {
           type: 'object',
           properties: {
-            district: { type: 'string' },
-            lat: { type: 'number' },
-            lng: { type: 'number' },
-            radius: { type: 'integer', minimum: 100, maximum: 3000, default: 500 },
+            district: { type: 'string', description: '서울 자치구' },
+            lat: { type: 'number', description: '기준 위도' },
+            lng: { type: 'number', description: '기준 경도' },
+            radius: { type: 'integer', minimum: 100, maximum: 3000, default: 500, description: '반경(m)' },
           },
+        },
+      },
+      {
+        name: 'save_to_favorites',
+        description: '검색·조회한 매물·경매·공매를 로그인한 사용자의 사이트 "찜한 매물"에 저장한다. 가입 후 무료. listing_ids에는 앞 도구 응답의 id 값을 넣는다.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            listing_ids: { type: 'array', items: { type: 'string' }, description: '저장할 매물 ID 목록(최대 20개, 예: listing:123, auction:docid, onbid:key)' },
+          },
+          required: ['listing_ids'],
         },
       },
     ];
   }
-  async callTool(name: string, args: Record<string, any>) {
+
+  async callTool(name: string, args: Record<string, any>, userId?: string) {
+    this.validateToolArgs(name, args);
     switch (name) {
       case 'search_listings': return this.searchListings(args);
       case 'list_auctions': return this.listAuctions(args);
@@ -647,6 +893,9 @@ export class AgentService {
       case 'get_parcel_details': return this.parcelDetails(String(args.pnu ?? ''));
       case 'get_nearby_transactions': return this.nearbyTransactions(args);
       case 'get_commercial': return this.commercial(args);
+      case 'save_to_favorites':
+        if (!userId) throw new Error('authentication required');
+        return this.saveToFavorites(userId, args);
       default: throw new Error(`unknown tool: ${name}`);
     }
   }
@@ -673,6 +922,7 @@ export class AgentService {
         '/api/parcel-details/{pnu}': { get: { summary: '필지 공부·계획 상세' } },
         '/api/nearby-transactions': { get: { summary: '주변 실거래 참고 사례' } },
         '/api/commercial': { get: { summary: '상권 추정 데이터' } },
+        '/api/favorites': { post: { summary: '매물을 내 찜한 매물에 저장' } },
       },
       'x-mcp-endpoint': '/mcp',
       'x-disclaimer': DISCLAIMER,

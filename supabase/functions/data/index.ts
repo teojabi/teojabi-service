@@ -513,7 +513,7 @@ function pickOnbidRow(row: any) {
   };
 }
 async function agentSearchListings(args: Record<string, unknown> = {}) {
-  const size = Math.max(1, Math.min(50, agentInt(args.size, 20) ?? 20));
+  const size = Math.max(1, Math.min(50, agentInt(args.size ?? args.limit, 20) ?? 20));
   const page = Math.max(1, agentInt(args.page, 1) ?? 1);
   const { data, error } = await db.rpc("teojabi_agent_search_listings", {
     p_districts: Array.isArray(args.districts) ? args.districts : null,
@@ -528,6 +528,9 @@ async function agentSearchListings(args: Record<string, unknown> = {}) {
     p_sort: args.sort ?? "price",
     p_page: page,
     p_size: size,
+    p_exclude_education: args.exclude_education === true,
+    p_exclude_heritage: args.exclude_heritage === true,
+    p_only_tourism: args.only_tourism === true,
   });
   if (error) throw error;
   return data;
@@ -867,13 +870,17 @@ const AGENT_TOOLS = [
         q: { type: "string", description: "주소·동·용도·매물번호·PNU 검색어" },
         budget_won: { type: "integer", description: "매매가 상한(원)" },
         kind: { type: "string", enum: ["land", "building"] },
-        min_area_m2: { type: "number" },
-        max_area_m2: { type: "number" },
+        min_area_m2: { type: "number", description: "최소 대지면적(㎡)" },
+        max_area_m2: { type: "number", description: "최대 대지면적(㎡)" },
         zones: { type: "array", items: { type: "string" }, description: "용도지역(예: 상업지역, 일반상업지역)" },
-        min_road_width_m: { type: "number" },
-        sort: { type: "string", enum: ["price", "area", "recent"], default: "price" },
-        page: { type: "integer", minimum: 1, default: 1 },
-        size: { type: "integer", minimum: 1, maximum: 50, default: 20 },
+        min_road_width_m: { type: "number", description: "최소 도로폭(m)" },
+        exclude_education: { type: "boolean", description: "교육보호구역 해당 매물 제외" },
+        exclude_heritage: { type: "boolean", description: "문화재보존구역 해당 매물 제외" },
+        only_tourism: { type: "boolean", description: "관광특화구역 해당 매물만 조회" },
+        sort: { type: "string", enum: ["price", "area", "recent"], default: "price", description: "정렬 기준" },
+        page: { type: "integer", minimum: 1, default: 1, description: "페이지 번호" },
+        size: { type: "integer", minimum: 1, maximum: 50, default: 20, description: "페이지당 건수(최대 50)" },
+        limit: { type: "integer", minimum: 1, maximum: 50, description: "size의 별칭(최대 50)" },
       },
     },
   },

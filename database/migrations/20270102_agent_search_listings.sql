@@ -8,6 +8,10 @@
 --   - 페이지 크기 1~50으로 제한
 -- Supabase 운영 DB와 로컬 검증 DB에 적용한다. (실제 적용은 배포 절차에서 수행)
 
+DROP FUNCTION IF EXISTS public.teojabi_agent_search_listings(
+  text[], text, text, bigint, text, numeric, numeric, text[], numeric, text, integer, integer
+);
+
 CREATE OR REPLACE FUNCTION public.teojabi_agent_search_listings(
   p_districts text[] DEFAULT NULL,
   p_dong text DEFAULT NULL,
@@ -20,7 +24,10 @@ CREATE OR REPLACE FUNCTION public.teojabi_agent_search_listings(
   p_min_road_width_m numeric DEFAULT NULL,
   p_sort text DEFAULT 'price',
   p_page integer DEFAULT 1,
-  p_size integer DEFAULT 20
+  p_size integer DEFAULT 20,
+  p_exclude_education boolean DEFAULT false,
+  p_exclude_heritage boolean DEFAULT false,
+  p_only_tourism boolean DEFAULT false
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -88,6 +95,10 @@ BEGIN
       n."도로폭_m" as road_width_m,
       n."사용승인일자"::text as approval_date,
       n."매물특징"::text as description,
+      zf.education as zone_education,
+      zf.heritage as zone_heritage,
+      zf.tourism as zone_tourism,
+      (zf.pnu is not null) as flags_found,
       n.first_seen_at,
       coalesce(v_batch_at, n.first_seen_at) as updated_at,
       case
@@ -98,6 +109,7 @@ BEGIN
       end as freshness_status,
       case when v_batch_at is null then 'first_seen_at' else 'batch_completed_at' end as freshness_basis
     from public.naver n
+    left join public.parcel_zone_flags zf on zf.pnu = n.pnu
     where n."상태" in ('유지', '신규')
       and n.lat is not null
       and n.lng is not null
@@ -129,6 +141,9 @@ BEGIN
         )
       )
       and (p_min_road_width_m is null or b.road_width_m >= p_min_road_width_m)
+      and (not coalesce(p_exclude_education, false) or b.zone_education is false)
+      and (not coalesce(p_exclude_heritage, false) or b.zone_heritage is false)
+      and (not coalesce(p_only_tourism, false) or b.zone_tourism is true)
   ),
   counted as (
     select count(*)::int as total from filtered
@@ -190,6 +205,7 @@ BEGIN
           'price_won', '거래가격(억원) × 100,000,000 반올림',
           'price_display', 'price_won 표시용 문자열',
           'pnu_status', 'pnu 19자리 형식 검사',
+          'zone_flags', 'parcel_zone_flags 공간 플래그(교육보호구역·문화재보존구역·관광특화구역)',
           'freshness_status', '일일 수집 배치 완료 시각 기준 72시간'
         ),
         'units', jsonb_build_object(
@@ -245,6 +261,17 @@ BEGIN
             'road_width_m', p.road_width_m,
             'approval_date', p.approval_date,
             'description', left(coalesce(p.description, ''), 300),
+            'zone_flags', jsonb_build_object(
+              'education', p.zone_education,
+              'heritage', p.zone_heritage,
+              'tourism', p.zone_tourism
+            ),
+            'zone_flag_labels', to_jsonb(array_remove(ARRAY[
+              case when p.zone_education is true then '교육보호구역' end,
+              case when p.zone_heritage is true then '문화재보존구역' end,
+              case when p.zone_tourism is true then '관광특화구역' end
+            ], NULL)),
+            'zone_flags_status', case when p.flags_found then 'known' else 'unknown' end,
             'first_seen_at', p.first_seen_at,
             'retrieved_at', p.updated_at,
             'updated_at', p.updated_at,
@@ -267,18 +294,18 @@ $function$;
 -- Supabase 기본값은 public 스키마 함수에 anon/authenticated 실행 권한을 줄 수 있으므로
 -- PUBLIC뿐 아니라 anon/authenticated에서도 명시적으로 회수한다.
 REVOKE ALL ON FUNCTION public.teojabi_agent_search_listings(
-  text[], text, text, bigint, text, numeric, numeric, text[], numeric, text, integer, integer
+  text[], text, text, bigint, text, numeric, numeric, text[], numeric, text, integer, integer, boolean, boolean, boolean
 ) FROM PUBLIC;
 
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
-    EXECUTE 'REVOKE ALL ON FUNCTION public.teojabi_agent_search_listings(text[], text, text, bigint, text, numeric, numeric, text[], numeric, text, integer, integer) FROM anon';
+    EXECUTE 'REVOKE ALL ON FUNCTION public.teojabi_agent_search_listings(text[], text, text, bigint, text, numeric, numeric, text[], numeric, text, integer, integer, boolean, boolean, boolean) FROM anon';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
-    EXECUTE 'REVOKE ALL ON FUNCTION public.teojabi_agent_search_listings(text[], text, text, bigint, text, numeric, numeric, text[], numeric, text, integer, integer) FROM authenticated';
+    EXECUTE 'REVOKE ALL ON FUNCTION public.teojabi_agent_search_listings(text[], text, text, bigint, text, numeric, numeric, text[], numeric, text, integer, integer, boolean, boolean, boolean) FROM authenticated';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
-    EXECUTE 'GRANT EXECUTE ON FUNCTION public.teojabi_agent_search_listings(text[], text, text, bigint, text, numeric, numeric, text[], numeric, text, integer, integer) TO service_role';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.teojabi_agent_search_listings(text[], text, text, bigint, text, numeric, numeric, text[], numeric, text, integer, integer, boolean, boolean, boolean) TO service_role';
   END IF;
 END $$;

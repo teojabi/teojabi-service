@@ -55,7 +55,7 @@ export class AgentController {
       const name = String(body?.params?.name ?? '');
       const args = body?.params?.arguments && typeof body.params.arguments === 'object' ? body.params.arguments : {};
       try {
-        const result = await this.agent.callTool(name, args);
+        const result = await this.agent.callTool(name, args, auth.userId);
         return res.json({
           jsonrpc: '2.0',
           id,
@@ -91,7 +91,7 @@ export class AgentController {
       'MCP endpoint: https://api.teojabi.com/api/v1/agent/mcp',
       'OpenAPI: https://api.teojabi.com/api/v1/agent/openapi.json',
       'Signup/API key page: https://teojabi.com/agent.html',
-      'Tools: search_listings, list_auctions, get_auction, list_onbid, get_onbid, get_parcel_basic, get_parcel_details, get_nearby_transactions, get_commercial',
+      'Tools: search_listings, list_auctions, get_auction, list_onbid, get_onbid, get_parcel_basic, get_parcel_details, get_nearby_transactions, get_commercial, save_to_favorites',
       '공시·원문 기반 사실 요약이며, 실제 거래·입찰 전 공식 등기/현장 확인이 필요합니다.',
     ].join('\n'));
   }
@@ -176,5 +176,16 @@ export class AgentController {
     if (!(await this.authOrRes(req, res))) return;
     try { res.json(await this.agent.commercial(queryArgs(query))); }
     catch (error) { res.status(502).json({ status: 'error', message: error instanceof Error ? error.message : 'commercial failed' }); }
+  }
+
+  @Post('api/favorites')
+  async saveFavorites(@Req() req: Request, @Res() res: Response, @Body() body: any) {
+    try {
+      const auth = await this.agent.authenticate(req);
+      if (!auth.ok) return res.status(auth.status).json(auth.body);
+      res.json(await this.agent.callTool('save_to_favorites', body?.listing_ids ? body : { listing_ids: body?.listing_ids }, auth.userId));
+    } catch (error) {
+      res.status(400).json({ status: 'error', message: error instanceof Error ? error.message : 'favorite save failed' });
+    }
   }
 }

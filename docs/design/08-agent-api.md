@@ -103,7 +103,7 @@ Authorization: Bearer tj_live_<prefix>_<secret>
 
 ### 2.6 응답 계약
 
-모든 에이전트 응답에 다음을 포함한다.
+모든 에이전트 데이터 응답에 다음을 포함한다. 매물 검색 응답에는 zone_flags·zone_flag_labels·zone_flags_status를 추가한다.
 
 - `source`: `naver`, `court_auction`, `onbid`, `disco_raw`, `commercial_estimate`, `teojabi_public_records` 등
 - `retrieved_at`, `updated_at`
