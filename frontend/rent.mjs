@@ -21,9 +21,9 @@ function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-function formatWon(value) {
+function formatWon(value, fallback = '-') {
   const n = Number(value);
-  if (!Number.isFinite(n) || n <= 0) return '-';
+  if (!Number.isFinite(n) || n <= 0) return fallback;
   const won = Math.round(n);
   if (won >= 100000000) {
     const eok = Math.floor(won / 100000000);
@@ -78,8 +78,8 @@ function renderRows(rows, append) {
   }
   list.insertAdjacentHTML('beforeend', rows.map((row) => {
     const deal = row.deal_type === '전세' ? '전세' : '월세';
-    const deposit = formatWon(row.deposit_won);
-    const monthly = formatWon(row.monthly_rent_won);
+    const deposit = formatWon(row.deposit_won, '없음');
+    const monthly = formatWon(row.monthly_rent_won, '없음');
     const prices = deal === '월세'
       ? `<span class="rent-price-sub">보증금 <strong>${esc(deposit)}</strong></span><span class="rent-price-main">월세 ${esc(monthly)}</span>`
       : `<span class="rent-price-main">전세 ${esc(deposit)}</span>`;
